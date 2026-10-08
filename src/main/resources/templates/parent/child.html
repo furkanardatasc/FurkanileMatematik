@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head(${child.fullName})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:if="${children.size() > 1}" th:href="@{/veli}" class="back">← Çocuklarım</a>
+    <h1 th:text="${child.fullName}">Ayşe</h1>
+    <p class="muted" style="margin-top:-.75rem"
+       th:text="${child.gradeLabel} + (${teachers.isEmpty()} ? '' : ' · ' + ${#strings.listJoin(teachers.![fullName], ', ')})">8. sınıf · Öğretmen</p>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div th:replace="~{fragments/layout :: pushPrompt}"></div>
+
+    <nav class="tabs section-tabs">
+        <a href="#hafta">Bu hafta</a>
+        <a href="#dersler">Dersler</a>
+        <a href="#notlar">Notlar</a>
+        <a href="#sorular">Sorular</a>
+        <a href="#konular">Konular</a>
+        <a href="#odeme">Ödeme</a>
+        <a href="#mesajlar">Mesajlar</a>
+    </nav>
+
+    <!-- Son 7 gün -->
+    <section id="hafta" class="card review-hero">
+        <p class="small muted" style="margin:0">Son 7 gün</p>
+        <div class="hero-stats">
+            <div><strong th:text="${week.questions}">4</strong><span>soru sordu</span></div>
+            <div><strong th:text="${week.tests}">2</strong><span>test çözdü</span></div>
+            <div><strong th:text="${week.averageScore != null} ? '%' + ${week.averageScore} : '—'">%75</strong><span>test ortalaması</span></div>
+        </div>
+        <p class="small center" th:text="${week.lessons} + ' ders yapıldı'">1 ders yapıldı</p>
+    </section>
+
+    <!-- Ders programı -->
+    <h2 class="h3" id="dersler">📅 Ders programı</h2>
+    <div class="card" th:unless="${weeklyLessons.isEmpty() and upcoming.isEmpty()}">
+        <p th:each="l : ${weeklyLessons}" class="small" style="margin:0 0 .5rem">
+            <strong th:text="${l.scheduleLabel}">Her Salı 17:00–18:00</strong>
+            <span class="muted" th:text="'· ' + ${l.teacher.fullName}">Öğretmen</span>
+            <span class="badge badge-waiting" th:if="${l.requested}">Onay bekliyor</span>
+        </p>
+        <div class="occurrences">
+            <div th:each="o : ${upcoming}" class="occurrence" th:classappend="${o.cancelled} ? 'is-cancelled'">
+                <div class="occ-time" th:text="${o.dayLabel} + ' · ' + ${o.timeLabel}">Salı 17:00–18:00</div>
+                <div class="small text-danger" th:if="${o.cancelled}">Bu hafta ders yok</div>
+                <div class="small text-warning" th:if="${o.moved}" th:text="'Taşındı · normalde ' + ${o.plannedLabel}">Taşındı</div>
+            </div>
+        </div>
+    </div>
+    <p class="muted" th:if="${weeklyLessons.isEmpty() and upcoming.isEmpty()}">Haftalık ders programı henüz yok.</p>
+
+    <!-- Ders notları ve ödevler -->
+    <h2 class="h3" id="notlar">📝 Ders notları ve ödevler</h2>
+    <div th:replace="~{fragments/layout :: sessionNotes(${sessions})}"></div>
+
+    <!-- Soru takibi: içerik değil, çalışma durumu -->
+    <h2 class="h3" id="sorular">📋 Sorduğu sorular <span class="muted small">(son 30 gün)</span></h2>
+    <p class="muted small">Soruların içeriği ve öğretmenle yazışmalar çocuğunla öğretmeni arasında kalır;
+        burada sadece üzerinde çalışılıp çalışılmadığını görürsün.</p>
+    <div class="card progress-list" th:unless="${progress.isEmpty()}">
+        <div th:each="p : ${progress}" class="progress-item">
+            <div class="progress-head">
+                <strong th:text="${p.topicLabel}">Üslü ifadeler</strong>
+                <span class="muted small" th:text="${p.dateLabel}">6 Ekim</span>
+            </div>
+            <ul class="checklist small">
+                <li th:class="${p.teacherAnswered} ? 'ok' : 'wait'"
+                    th:text="${p.teacherAnswered} ? 'Öğretmen çözdü' : 'Öğretmenin cevabı bekleniyor'">Öğretmen çözdü</li>
+                <li th:class="${p.reviewAttempts > 0} ? 'ok' : 'wait'"
+                    th:text="${p.reviewAttempts > 0}
+                        ? 'Tekrar etti (' + ${p.reviewAttempts} + ' kez, son: ' + (${p.reviewLastCorrect} ? 'doğru' : 'yanlış') + ')'
+                        : 'Henüz tekrar etmedi'">Tekrar etti</li>
+                <li th:class="${p.questionTestDone} ? 'ok' : 'wait'"
+                    th:text="${p.questionTestDone} ? 'Soruya özel test çözdü · ' + ${p.questionTestScore} : 'Soruya özel test çözmedi'">Soruya özel test</li>
+                <li th:if="${p.similarTotal > 0}" th:class="${p.similarAttempted == p.similarTotal} ? 'ok' : 'wait'"
+                    th:text="'Benzer sorular: ' + ${p.similarAttempted} + '/' + ${p.similarTotal} + ' çözüldü'">Benzer sorular 2/3</li>
+            </ul>
+        </div>
+    </div>
+    <p class="muted" th:if="${progress.isEmpty()}">Son 30 günde soru göndermedi.</p>
+
+    <!-- Konular -->
+    <h2 class="h3" id="konular">📈 Zorlandığı konular</h2>
+    <div th:replace="~{fragments/layout :: topicStats(${overview}, false)}"></div>
+
+    <!-- Ödeme -->
+    <h2 class="h3" id="odeme">💰 Ödeme durumu</h2>
+    <div th:each="a : ${accounts}" class="card account-card">
+        <div th:replace="~{fragments/layout :: accountSummary(${a}, ${teachers.size() > 1})}"></div>
+        <details th:unless="${a.payments.isEmpty()}">
+            <summary class="small">Ödemeler</summary>
+            <ul class="list plain small">
+                <li th:each="p : ${a.payments}">
+                    <span class="grow" th:text="${p.paidOnLabel} + (${p.note != null} ? ' · ' + ${p.note} : '')">1 Ekim</span>
+                    <strong th:text="${p.amountLabel}">1.000 ₺</strong>
+                </li>
+            </ul>
+        </details>
+    </div>
+    <p class="muted" th:if="${accounts.isEmpty()}">Henüz bir öğretmene bağlı değil.</p>
+
+    <!-- Mesajlar -->
+    <h2 class="h3" id="mesajlar">💬 Öğretmenle mesajlaş</h2>
+    <ul class="list card">
+        <li th:each="t : ${teachers}">
+            <span class="avatar" th:text="${#strings.substring(t.fullName, 0, 1)}">Ö</span>
+            <span class="grow" th:text="${t.fullName}">Öğretmen</span>
+            <a class="btn" th:href="@{/veli/cocuk/{id}/mesajlar(id=${child.id}, ogretmen=${t.id})}">Mesajlar</a>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

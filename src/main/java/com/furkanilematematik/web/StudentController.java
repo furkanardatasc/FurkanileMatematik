@@ -5,6 +5,8 @@ import com.furkanilematematik.domain.QuestionStatus;
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.repository.TopicRepository;
 import com.furkanilematematik.security.AppUserDetails;
+import com.furkanilematematik.service.LessonSessionService;
+import com.furkanilematematik.service.ParentService;
 import com.furkanilematematik.service.QuestionService;
 import com.furkanilematematik.service.UserService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,8 +28,13 @@ public class StudentController {
     private final UserService userService;
     private final QuestionService questionService;
     private final TopicRepository topics;
+    private final ParentService parents;
+    private final LessonSessionService lessons;
 
-    public StudentController(UserService userService, QuestionService questionService, TopicRepository topics) {
+    public StudentController(UserService userService, QuestionService questionService, TopicRepository topics,
+                             ParentService parents, LessonSessionService lessons) {
+        this.parents = parents;
+        this.lessons = lessons;
         this.userService = userService;
         this.questionService = questionService;
         this.topics = topics;
@@ -41,6 +48,9 @@ public class StudentController {
         model.addAttribute("statuses", QuestionStatus.values());
         model.addAttribute("status", status);
         model.addAttribute("hasTeacher", !userService.teachersOf(me.getId()).isEmpty());
+        lessons.syncForStudent(me.getId());
+        model.addAttribute("homework", lessons.latestHomework(me.getId()).orElse(null));
+        addParentInvite(me.getId(), model);
         return "student/home";
     }
 
@@ -69,6 +79,8 @@ public class StudentController {
     @GetMapping("/ogretmenlerim")
     public String teachers(@AuthenticationPrincipal AppUserDetails me, Model model) {
         model.addAttribute("teachers", userService.teachersOf(me.getId()));
+        model.addAttribute("parents", parents.parentsOf(me.getId()));
+        addParentInvite(me.getId(), model);
         return "student/teachers";
     }
 
@@ -78,5 +90,12 @@ public class StudentController {
         User teacher = userService.joinTeacher(me.getId(), code);
         redirect.addFlashAttribute("basari", teacher.getFullName() + " artık öğretmenin. Soru gönderebilirsin.");
         return "redirect:/ogrenci/ogretmenlerim";
+    }
+
+    /** Velini davet et: kod ve link (veli onayı yoksa ana sayfada da gösterilir). */
+    private void addParentInvite(Long studentId, Model model) {
+        String code = parents.inviteCodeFor(studentId);
+        model.addAttribute("parentInviteCode", code);
+        model.addAttribute("parentInviteLink", TeacherStudentController.inviteLink(code));
     }
 }

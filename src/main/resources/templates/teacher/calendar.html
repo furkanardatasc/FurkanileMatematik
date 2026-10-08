@@ -22,6 +22,20 @@
 
     <th:block th:if="${teacher.givesLessons}">
 
+        <!-- Notu yazılmamış son dersler -->
+        <th:block th:unless="${pendingNotes.isEmpty()}">
+            <h2 class="h3">📝 Not bekleyen dersler</h2>
+            <ul class="list card">
+                <li th:each="s : ${pendingNotes}">
+                    <div class="grow">
+                        <strong th:text="${s.student.fullName}">Öğrenci</strong>
+                        <div class="muted small" th:text="${s.dayLabel} + ' · ' + ${s.timeLabel}">6 Ekim · 17:00</div>
+                    </div>
+                    <a class="btn btn-primary" th:href="@{/ogretmen/dersler/oturum/{id}(id=${s.id})}">Not / ödev yaz</a>
+                </li>
+            </ul>
+        </th:block>
+
         <!-- Öğrencilerin haftalık ders talepleri -->
         <th:block th:unless="${requests.isEmpty()}">
             <h2 class="h3">Haftalık ders talepleri</h2>

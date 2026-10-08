@@ -35,11 +35,19 @@ public class AuthController {
         return "privacy";
     }
 
-    /** Öğretmenin paylaştığı link: /kayit?kod=ABC123 → kod hazır dolu gelir. */
+    /**
+     * Öğretmenin paylaştığı link: /kayit?kod=ABC123 → öğrenci kaydı, kod hazır dolu.
+     * Öğrencinin velisine gönderdiği link: /kayit?veli=XYZ789 → veli kaydı, kod hazır dolu.
+     */
     @GetMapping("/kayit")
-    public String registerForm(@RequestParam(name = "kod", required = false) String code, Model model) {
+    public String registerForm(@RequestParam(name = "kod", required = false) String code,
+                               @RequestParam(name = "veli", required = false) String parentCode, Model model) {
         RegisterForm form = new RegisterForm();
         form.setInviteCode(code);
+        if (parentCode != null) {
+            form.setRole(Role.PARENT);
+            form.setParentCode(parentCode);
+        }
         model.addAttribute("form", form);
         return showRegister(model);
     }
@@ -49,6 +57,14 @@ public class AuthController {
                            Model model, RedirectAttributes redirect) {
         if (form.getRole() == Role.STUDENT && form.getGradeLevel() == null) {
             binding.rejectValue("gradeLevel", "required", "Sınıfını seç.");
+        }
+        if (form.getRole() == Role.PARENT) {
+            if (form.getParentCode() == null || form.getParentCode().isBlank()) {
+                binding.rejectValue("parentCode", "required", "Çocuğunun veli davet kodunu yaz.");
+            }
+            if (!form.isParentConsent()) {
+                binding.rejectValue("parentConsent", "required", "Devam etmek için onay vermelisin.");
+            }
         }
         if (binding.hasErrors()) {
             return showRegister(model);

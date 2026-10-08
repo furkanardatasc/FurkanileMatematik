@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -67,9 +68,26 @@ public class QuestionAnalysisService {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onQuestionCreated(QuestionCreatedEvent event) {
-        if (analyzer.isConfigured()) {
+        // Reşit olmayan öğrencinin fotoğrafı veli onayı olmadan yurt dışındaki yapay zekaya gitmez
+        Boolean allowed = tx.execute(status -> questions.findById(event.questionId())
+                .map(q -> q.getStudent().isAiAllowed()).orElse(false));
+        if (analyzer.isConfigured() && Boolean.TRUE.equals(allowed)) {
             analyze(event.questionId());
         }
+    }
+
+    /** Veli onay verdi: o güne kadar bekleyen soruları sırayla incele. */
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onConsentGiven(ConsentGivenEvent event) {
+        if (!analyzer.isConfigured()) {
+            return;
+        }
+        List<Long> pending = tx.execute(status -> questions
+                .findByStudentIdAndAiStatusIsNullOrderByCreatedAtAsc(event.studentId()).stream()
+                .map(Question::getId).toList());
+        log.info("Veli onayı geldi: öğrenci {} için {} soru incelenecek", event.studentId(), pending.size());
+        pending.forEach(this::analyze);
     }
 
     /** Öğretmen "yeniden üret" dediğinde: durumu hemen "inceleniyor" yapar, analizi arka planda başlatır. */
@@ -81,6 +99,9 @@ public class QuestionAnalysisService {
             Question question = questions.findById(questionId)
                     .filter(q -> q.isOwnedByTeacher(teacherId))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (!question.getStudent().isAiAllowed()) {
+                throw new BusinessException("Bu öğrenci için veli onayı bekleniyor. Yapay zeka onaydan sonra çalışır.");
+            }
             if (question.getAiStatus() == AiStatus.PENDING) {
                 throw new BusinessException("Yapay zeka bu soruyu zaten inceliyor.");
             }

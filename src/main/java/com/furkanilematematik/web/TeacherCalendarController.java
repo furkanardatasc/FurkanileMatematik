@@ -4,6 +4,7 @@ import com.furkanilematematik.domain.User;
 import com.furkanilematematik.domain.WeeklyLesson;
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.CalendarService;
+import com.furkanilematematik.service.LessonSessionService;
 import com.furkanilematematik.service.UserService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,8 +26,10 @@ public class TeacherCalendarController {
 
     private final CalendarService calendar;
     private final UserService userService;
+    private final LessonSessionService lessons;
 
-    public TeacherCalendarController(CalendarService calendar, UserService userService) {
+    public TeacherCalendarController(CalendarService calendar, UserService userService, LessonSessionService lessons) {
+        this.lessons = lessons;
         this.calendar = calendar;
         this.userService = userService;
     }
@@ -35,6 +38,8 @@ public class TeacherCalendarController {
     public String calendar(@AuthenticationPrincipal AppUserDetails me, Model model) {
         User teacher = userService.get(me.getId());
         model.addAttribute("teacher", teacher);
+        lessons.syncForTeacher(me.getId());
+        model.addAttribute("pendingNotes", lessons.pendingNotes(me.getId()));
         model.addAttribute("requests", calendar.pendingRequests(me.getId()));
         model.addAttribute("activeLessons", calendar.activeLessons(me.getId()));
         model.addAttribute("upcoming", calendar.upcomingForTeacher(me.getId()));

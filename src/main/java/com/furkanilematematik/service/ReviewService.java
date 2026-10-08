@@ -80,6 +80,11 @@ public class ReviewService {
         return assistant.isConfigured();
     }
 
+    /** Yapay zeka ayarlı mı ve bu öğrenci için (yaşı ya da veli onayıyla) izin var mı? */
+    public boolean isAiEnabledFor(Long studentId) {
+        return assistant.isConfigured() && users.findById(studentId).map(User::isAiAllowed).orElse(false);
+    }
+
     // ---------- Tekrar listesine ekleme ----------
 
     @Transactional
@@ -170,7 +175,9 @@ public class ReviewService {
         if (related.isEmpty()) {
             throw new BusinessException("Bu soru için test hazırlanamadı.");
         }
-        return create(studentId, "Soruya özel test", related);
+        PracticeTest test = create(studentId, "Soruya özel test", related);
+        test.setSourceQuestion(related.get(0).getSourceQuestion());
+        return test;
     }
 
     private PracticeTest create(Long studentId, String title, List<ReviewItem> selected) {
@@ -237,7 +244,8 @@ public class ReviewService {
                 needsAi = true; // açık uçlu cevap ya da cevap anahtarı olmayan şıklı soru
             }
         }
-        if (needsAi && assistant.isConfigured()) {
+        // Veli onayı yoksa cevaplar yurt dışındaki yapay zekaya gönderilmez; öğrenci kendisi işaretler
+        if (needsAi && isAiEnabledFor(studentId)) {
             test.startGrading();
             return true;
         }
@@ -347,8 +355,8 @@ public class ReviewService {
     }
 
     public StudyAdvice generateAdvice(Long studentId) {
-        if (!assistant.isConfigured()) {
-            throw new BusinessException("Yapay zeka ayarlanmamış.");
+        if (!isAiEnabledFor(studentId)) {
+            throw new BusinessException("Yapay zeka önerisi için veli onayı gerekiyor.");
         }
         ReviewOverview overview = overview(studentId);
         if (overview.getTotal() == 0) {

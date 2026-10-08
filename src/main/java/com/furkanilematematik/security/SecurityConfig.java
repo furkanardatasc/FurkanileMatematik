@@ -35,6 +35,7 @@ public class SecurityConfig {
                         .requestMatchers("/yonetim/**").hasRole("ADMIN")
                         .requestMatchers("/ogretmen/**").hasRole("TEACHER")
                         .requestMatchers("/ogrenci/**").hasRole("STUDENT")
+                        .requestMatchers("/veli/**").hasRole("PARENT")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/giris")

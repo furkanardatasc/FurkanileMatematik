@@ -4,18 +4,14 @@ import com.furkanilematematik.domain.QuestionStatus;
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.QuestionService;
-import com.furkanilematematik.service.ReviewService;
 import com.furkanilematematik.service.UserService;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -30,12 +26,9 @@ public class TeacherController {
 
     private final UserService userService;
     private final QuestionService questionService;
-    private final ReviewService reviews;
-
-    public TeacherController(UserService userService, QuestionService questionService, ReviewService reviews) {
+    public TeacherController(UserService userService, QuestionService questionService) {
         this.userService = userService;
         this.questionService = questionService;
-        this.reviews = reviews;
     }
 
     @GetMapping
@@ -63,19 +56,6 @@ public class TeacherController {
         model.addAttribute("inviteCode", teacher.getInviteCode());
         model.addAttribute("joinLink", joinLink);
         return "teacher/students";
-    }
-
-    /** Öğrencinin zayıf konuları ve son testleri. */
-    @GetMapping("/ogrenciler/{id}")
-    public String student(@AuthenticationPrincipal AppUserDetails me, @PathVariable("id") Long studentId, Model model) {
-        User student = userService.studentsOf(me.getId()).stream()
-                .filter(s -> s.getId().equals(studentId))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        model.addAttribute("student", student);
-        model.addAttribute("overview", reviews.overview(studentId));
-        model.addAttribute("advice", reviews.advice(studentId).orElse(null));
-        return "teacher/student-detail";
     }
 
     @PostMapping("/davet-kodu")

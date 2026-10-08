@@ -22,6 +22,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByAdminTrue();
 
+    boolean existsByParentInviteCode(String parentInviteCode);
+
+    Optional<User> findByParentInviteCodeAndRole(String parentInviteCode, Role role);
+
     Optional<User> findByInviteCodeAndRoleAndStatus(String inviteCode, Role role, UserStatus status);
 
     List<User> findByRoleAndStatusOrderByCreatedAtAsc(Role role, UserStatus status);

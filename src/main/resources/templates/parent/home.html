@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Çocuklarım')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Çocuklarım</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div th:replace="~{fragments/layout :: pushPrompt}"></div>
+
+    <ul class="list card" th:unless="${children.isEmpty()}">
+        <li th:each="c : ${children}">
+            <span class="avatar" th:text="${#strings.substring(c.fullName, 0, 1)}">A</span>
+            <div class="grow">
+                <a class="plain-link" th:href="@{/veli/cocuk/{id}(id=${c.id})}" th:text="${c.fullName}">Ayşe</a>
+                <div class="muted small" th:text="${c.gradeLabel}">8. sınıf</div>
+            </div>
+            <a th:href="@{/veli/cocuk/{id}(id=${c.id})}" class="btn">Gör</a>
+        </li>
+    </ul>
+    <p class="muted" th:if="${children.isEmpty()}">Henüz bağlı çocuğun yok.</p>
+
+    <form th:action="@{/veli/cocuk-ekle}" method="post" class="form card">
+        <h2 class="h3">Başka bir çocuğunu ekle</h2>
+        <p class="muted small" style="margin:0">Çocuğunun uygulamadaki "Velini davet et" bölümündeki kodu yaz.
+            Eklemek, onun için de onay vermek anlamına gelir.</p>
+        <label>Veli davet kodu
+            <input type="text" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off"
+                   placeholder="ör. M4K9TZ" class="code-input">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Ekle</button>
+    </form>
+</main>
+</body>
+</html>

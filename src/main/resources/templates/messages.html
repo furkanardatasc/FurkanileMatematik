@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Mesajlar')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="${backUrl}" class="back">← Geri</a>
+    <h1 th:text="${student.fullName} + ' · veli mesajları'">Ayşe · veli mesajları</h1>
+    <p class="muted small" style="margin-top:-.75rem">
+        <span th:text="${teacher.fullName}">Öğretmen</span> ve velilerin arasındaki sohbet. Öğrenci bu sohbeti görmez.
+    </p>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <p class="muted small" th:if="${me.teacher and parents != null and parents.isEmpty()}">
+        Bu öğrencinin henüz bağlı velisi yok. Öğrenci sayfasındaki veli davet linkini paylaşabilirsin.
+    </p>
+
+    <div class="thread">
+        <p class="muted" th:if="${messages.isEmpty()}">Henüz mesaj yok.</p>
+        <article th:each="m : ${messages}" class="reply"
+                 th:classappend="${m.author.id == me.id} ? 'reply-student' : 'reply-teacher'">
+            <header class="reply-head">
+                <strong th:text="${m.author.fullName} + (${m.author.teacher} ? ' (öğretmen)' : ' (veli)')">Ad</strong>
+                <span class="muted small" th:text="${m.createdAtLabel}">az önce</span>
+            </header>
+            <div class="reply-body" th:text="${m.body}">Mesaj</div>
+        </article>
+        <span id="son"></span>
+    </div>
+
+    <form th:action="${postUrl}" method="post" class="form card" data-once>
+        <textarea name="body" rows="3" maxlength="2000" required placeholder="Mesajını yaz…"></textarea>
+        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Gönder</button>
+    </form>
+</main>
+</body>
+</html>

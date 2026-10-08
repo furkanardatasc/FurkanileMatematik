@@ -33,6 +33,40 @@ public class RegisterForm {
     @AssertTrue(message = "Devam etmek için aydınlatma metnini onaylamalısın.")
     private boolean privacyAccepted;
 
+    /** Öğrenci: 18 yaşında ya da büyük (veli onayı gerekmez). */
+    private boolean adult;
+
+    /** Veli: çocuğun veli davet kodu. */
+    @Size(max = 12)
+    private String parentCode;
+
+    /** Veli: çocuğun verilerinin işlenmesine ve yapay zeka için yurt dışına aktarımına onay. */
+    private boolean parentConsent;
+
+    public boolean isAdult() {
+        return adult;
+    }
+
+    public void setAdult(boolean adult) {
+        this.adult = adult;
+    }
+
+    public String getParentCode() {
+        return parentCode;
+    }
+
+    public void setParentCode(String parentCode) {
+        this.parentCode = parentCode;
+    }
+
+    public boolean isParentConsent() {
+        return parentConsent;
+    }
+
+    public void setParentConsent(boolean parentConsent) {
+        this.parentConsent = parentConsent;
+    }
+
     public boolean isPrivacyAccepted() {
         return privacyAccepted;
     }

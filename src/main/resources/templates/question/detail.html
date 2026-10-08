@@ -90,6 +90,10 @@
         </p>
 
         <th:block th:if="${aiEnabled}">
+            <p th:unless="${aiAllowed}" class="alert alert-error small">
+                👪 Bu öğrenci için veli onayı bekleniyor. Fotoğraf, veli onay verene kadar yapay zekaya gönderilmez;
+                onay gelince otomatik incelenir. (Öğrenci sayfasındaki veli davet linkini paylaşabilirsin.)
+            </p>
             <p th:if="${q.aiPending}" class="muted" data-ai-pending>
                 ⏳ Yapay zeka soruyu inceliyor… Bu sayfa kendiliğinden yenilenecek.
             </p>
@@ -116,7 +120,7 @@
                 </th:block>
             </th:block>
 
-            <form th:unless="${q.aiPending}" th:action="@{/sorular/{id}/yapay-zeka(id=${q.id})}" method="post"
+            <form th:unless="${q.aiPending or !aiAllowed}" th:action="@{/sorular/{id}/yapay-zeka(id=${q.id})}" method="post"
                   data-once class="ai-action">
                 <button type="submit" class="btn" data-busy-text="Başlatılıyor…"
                         th:text="${q.aiStatus == null} ? '🤖 Soruyu yapay zekaya incelet' : '↻ Yeni benzer sorular üret'">

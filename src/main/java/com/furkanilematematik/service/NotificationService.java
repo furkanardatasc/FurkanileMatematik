@@ -2,6 +2,8 @@ package com.furkanilematematik.service;
 
 import com.furkanilematematik.domain.Notification;
 import com.furkanilematematik.domain.NotificationType;
+import com.furkanilematematik.domain.ParentLink;
+import com.furkanilematematik.repository.ParentLinkRepository;
 import com.furkanilematematik.push.WebPushService;
 import com.furkanilematematik.repository.NotificationRepository;
 import com.furkanilematematik.repository.UserRepository;
@@ -34,14 +36,17 @@ public class NotificationService {
     private final ApplicationEventPublisher events;
     private final WebPushService webPush;
     private final JsonMapper json;
+    private final ParentLinkRepository parentLinks;
 
     public NotificationService(NotificationRepository notifications, UserRepository users,
-                               ApplicationEventPublisher events, WebPushService webPush, JsonMapper json) {
+                               ApplicationEventPublisher events, WebPushService webPush, JsonMapper json,
+                               ParentLinkRepository parentLinks) {
         this.notifications = notifications;
         this.users = users;
         this.events = events;
         this.webPush = webPush;
         this.json = json;
+        this.parentLinks = parentLinks;
     }
 
     /** Push gönderimi için olay: bildirim kaydı kesinleşince gönderilir. */
@@ -57,6 +62,22 @@ public class NotificationService {
         Notification notification = notifications.save(
                 new Notification(users.getReferenceById(userId), type, title, shortBody, link));
         events.publishEvent(new Created(notification.getId(), userId, title, shortBody, type.name()));
+    }
+
+    /**
+     * Öğrencinin bütün velilerine bildirir.
+     *
+     * @param exceptUserId bildirimi tetikleyen veli (kendine bildirim gitmesin), yoksa null
+     */
+    @Transactional
+    public void notifyParents(Long studentId, Long exceptUserId, NotificationType type, String title, String body,
+                              String link) {
+        for (ParentLink parentLink : parentLinks.findByStudentIdOrderByCreatedAtAsc(studentId)) {
+            Long parentId = parentLink.getParent().getId();
+            if (!parentId.equals(exceptUserId)) {
+                notify(parentId, type, title, body, link);
+            }
+        }
     }
 
     @Async

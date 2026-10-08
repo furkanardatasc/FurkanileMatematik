@@ -79,6 +79,18 @@ public class User {
     @Column(name = "privacy_accepted_at")
     private Instant privacyAcceptedAt;
 
+    /** Öğrenci 18 yaşında ya da büyük: kendi onayı yeterli. */
+    @Column(name = "is_adult", nullable = false)
+    private boolean adult;
+
+    /** Bir velinin onay verdiği an. Reşit olmayan öğrencide yapay zeka ancak bundan sonra açılır. */
+    @Column(name = "parent_consent_at")
+    private Instant parentConsentAt;
+
+    /** Öğrencinin velisini davet ettiği kod. */
+    @Column(name = "parent_invite_code", unique = true, length = 12)
+    private String parentInviteCode;
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
@@ -92,8 +104,25 @@ public class User {
         return role == Role.STUDENT;
     }
 
+    public boolean isParent() {
+        return role == Role.PARENT;
+    }
+
     public boolean isPending() {
         return status == UserStatus.PENDING;
+    }
+
+    /**
+     * Öğrencinin soruları yapay zekaya (yurt dışına) gönderilebilir mi? 18 yaşında ya da büyükse kendi onayı,
+     * değilse velisinin onayı gerekir.
+     */
+    public boolean isAiAllowed() {
+        return !isStudent() || adult || parentConsentAt != null;
+    }
+
+    /** Öğretmen ekranında "veli onayı bekleniyor" etiketi için. */
+    public boolean isAwaitingParentConsent() {
+        return isStudent() && !isAiAllowed();
     }
 
     public String getGradeLabel() {
@@ -202,6 +231,30 @@ public class User {
 
     public void setPrivacyAcceptedAt(Instant privacyAcceptedAt) {
         this.privacyAcceptedAt = privacyAcceptedAt;
+    }
+
+    public boolean isAdult() {
+        return adult;
+    }
+
+    public void setAdult(boolean adult) {
+        this.adult = adult;
+    }
+
+    public Instant getParentConsentAt() {
+        return parentConsentAt;
+    }
+
+    public void setParentConsentAt(Instant parentConsentAt) {
+        this.parentConsentAt = parentConsentAt;
+    }
+
+    public String getParentInviteCode() {
+        return parentInviteCode;
+    }
+
+    public void setParentInviteCode(String parentInviteCode) {
+        this.parentInviteCode = parentInviteCode;
     }
 
     public Set<User> getTeachers() {

@@ -82,6 +82,20 @@ Model yoğunsa uygulama birkaç kez tekrar dener, son denemede yedek modele geç
 3. Ders her hafta aynı gün ve saatte tekrarlanır. Özel bir durumda **sadece öğretmen** o haftayı iptal eder ya da
    başka bir güne/saate taşır (diğer haftalar etkilenmez, "Geri al" ile eski hâline döner).
 
+### Veli bölümü
+
+- Öğrenci (ya da öğretmen) **veli davet linkini** paylaşır; veli "Veliyim" seçerek kayıt olur, onay verir ve çocuğuna
+  bağlanır. Bir veliye birden çok çocuk, bir çocuğa birden çok veli bağlanabilir.
+- **KVKK:** 18 yaşından küçük öğrencide (kayıtta "18 yaşındayım" işaretlenmediyse) veli onayı gelene kadar
+  **yapay zeka kapalıdır**; fotoğraflar yurt dışına gönderilmez. Onay gelince bekleyen sorular otomatik incelenir.
+- **Veli paneli:** son 7 gün özeti, ders programı (iptal/taşıma), ders notları ve ödevler, soru takibi (içerik değil;
+  öğretmen çözdü mü, tekrar edildi mi, soruya özel test ve benzer sorular çözüldü mü), zorlandığı konular,
+  ödeme durumu, öğretmenle mesajlaşma. Veli soru fotoğraflarını ve öğrenci–öğretmen yazışmalarını **göremez**.
+- **Dersler ve ödeme:** Haftalık programdaki dersler saati geçince otomatik "yapıldı" kaydedilir (iptaller hariç).
+  Öğretmen her derse not/ödev yazar ya da "gelmedi" işaretler; ders başı ücret ve alınan ödemeleri girer, bakiye
+  hesaplanır. Online ödeme yoktur.
+- **Bildirimler:** veliye ders iptal/taşıma, ders notu, ödeme kaydı, mesaj ve her Pazar 20:00 haftalık özet.
+
 ### Bildirimler
 
 - 🔔 **Uygulama içi:** Menüdeki zilde okunmamış bildirim sayısı. Tıklayınca ilgili sayfa açılır ve okundu olur.
@@ -120,4 +134,5 @@ Sunucuda bu ortam değişkenleri ile değiştirilir (yerelde varsayılanlar yete
 - [x] **Tekrar ve testler:** Zayıf konu analizi, tekrar/konu/soruya özel testler, yapay zeka değerlendirmesi, aralıklı tekrar
 - [x] **Bildirimler:** Uygulama içi zil, telefon bildirimi (Web Push), günlük tekrar hatırlatması
 - [x] **Yayına hazırlık:** Docker kurulumu, otomatik https, günlük yedek, KVKK aydınlatma metni taslağı
+- [x] **Veli bölümü:** Veli hesabı ve KVKK onayı, veli paneli, ders notları/ödev, ödeme takibi, veli mesajlaşması
 - [ ] **Yayın:** Sunucu ve alan adı seçimi, aydınlatma metninin tamamlanması, Gemini ücretli katman

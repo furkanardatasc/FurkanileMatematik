@@ -7,6 +7,27 @@
     <div th:replace="~{fragments/layout :: flash}"></div>
     <div th:replace="~{fragments/layout :: pushPrompt}"></div>
 
+    <!-- Veli onayı yoksa yapay zeka kapalı: velini davet et -->
+    <section class="card notice" th:if="${me.awaitingParentConsent}">
+        <strong>👪 Velini davet et</strong>
+        <p class="small">Yapay zeka özellikleri (benzer sorular, cevap değerlendirme) için velinin onayı gerekiyor.
+            Bu linki velinle paylaş; o kayıt olunca her şey açılır. Bu arada her şeyi kullanabilirsin.</p>
+        <div class="copy-row">
+            <input type="text" readonly th:value="${parentInviteLink}" id="parent-link">
+            <button type="button" class="btn" data-copy="parent-link">Kopyala</button>
+        </div>
+        <p class="small muted" style="margin:0" th:text="'Kod: ' + ${parentInviteCode}">Kod</p>
+    </section>
+
+    <!-- Güncel ödev -->
+    <section class="card homework-card" th:if="${homework != null}">
+        <div class="progress-head">
+            <strong>📚 Ödevin</strong>
+            <span class="muted small" th:text="${homework.dayLabel} + ' dersinden'">6 Ekim dersinden</span>
+        </div>
+        <p class="pre" style="margin:.25rem 0 0" th:text="${homework.homework}">20 soru</p>
+    </section>
+
     <div class="page-head">
         <h1>Sorularım</h1>
         <a th:if="${hasTeacher}" th:href="@{/ogrenci/soru-gonder}" class="btn btn-primary">📷 Soru gönder</a>

@@ -45,6 +45,7 @@ public class QuestionController {
                 ? topics.findByGradeLevelOrderBySortOrderAscNameAsc(grade)
                 : List.of());
         model.addAttribute("aiEnabled", analysisService.isEnabled());
+        model.addAttribute("aiAllowed", question.getStudent().isAiAllowed());
         return "question/detail";
     }
 

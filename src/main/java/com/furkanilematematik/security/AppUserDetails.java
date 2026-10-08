@@ -28,6 +28,8 @@ public class AppUserDetails implements UserDetails {
         List<GrantedAuthority> result = new ArrayList<>();
         if (user.isStudent()) {
             result.add(new SimpleGrantedAuthority("ROLE_STUDENT"));
+        } else if (user.isParent()) {
+            result.add(new SimpleGrantedAuthority("ROLE_PARENT"));
         } else if (user.isPending()) {
             result.add(new SimpleGrantedAuthority("ROLE_PENDING_TEACHER"));
         } else {

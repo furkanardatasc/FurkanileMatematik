@@ -5,6 +5,7 @@ import com.furkanilematematik.domain.QuestionStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface QuestionRepository extends JpaRepository<Question, Long> {
@@ -27,6 +28,15 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     @EntityGraph(attributePaths = {"teacher", "topic"})
     List<Question> findByStudentIdOrderByUpdatedAtDesc(Long studentId);
+
+    /** Veli ekranındaki soru takibi. */
+    @EntityGraph(attributePaths = {"teacher", "topic"})
+    List<Question> findByStudentIdAndCreatedAtAfterOrderByCreatedAtDesc(Long studentId, Instant after);
+
+    long countByStudentIdAndCreatedAtAfter(Long studentId, Instant after);
+
+    /** Veli onayı gelince yapay zekaya gönderilecek, hiç incelenmemiş sorular. */
+    List<Question> findByStudentIdAndAiStatusIsNullOrderByCreatedAtAsc(Long studentId);
 
     long countByTeacherIdAndStatus(Long teacherId, QuestionStatus status);
 

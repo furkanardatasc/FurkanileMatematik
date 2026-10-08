@@ -4,6 +4,7 @@ import com.furkanilematematik.domain.User;
 import com.furkanilematematik.domain.WeeklyLesson;
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.CalendarService;
+import com.furkanilematematik.service.LessonSessionService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,8 +26,10 @@ import java.util.List;
 public class StudentCalendarController {
 
     private final CalendarService calendar;
+    private final LessonSessionService lessons;
 
-    public StudentCalendarController(CalendarService calendar) {
+    public StudentCalendarController(CalendarService calendar, LessonSessionService lessons) {
+        this.lessons = lessons;
         this.calendar = calendar;
     }
 
@@ -44,6 +47,8 @@ public class StudentCalendarController {
         model.addAttribute("freeDays", selected == null ? List.of() : calendar.freeWeeklySlots(selected));
         model.addAttribute("lessons", calendar.studentLessons(me.getId()));
         model.addAttribute("upcoming", calendar.upcomingForStudent(me.getId()));
+        lessons.syncForStudent(me.getId());
+        model.addAttribute("sessions", lessons.recentForStudent(me.getId()));
         return "student/calendar";
     }
 

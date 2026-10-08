@@ -23,6 +23,24 @@
         </label>
         <button type="submit" class="btn btn-primary btn-block">Ekle</button>
     </form>
+
+    <h2 class="h3" id="veli">👪 Velim</h2>
+    <div class="card">
+        <ul class="list plain" th:unless="${parents.isEmpty()}">
+            <li th:each="p : ${parents}">
+                <span class="avatar" th:text="${#strings.substring(p.fullName, 0, 1)}">V</span>
+                <span class="grow" th:text="${p.fullName}">Veli</span>
+            </li>
+        </ul>
+        <p class="small" th:text="${parents.isEmpty()} ? 'Henüz bağlı velin yok. Bu linki velinle paylaş:' : 'Başka bir velini (ör. annen ya da baban) eklemek için:'">Link</p>
+        <div class="copy-row">
+            <input type="text" readonly th:value="${parentInviteLink}" id="parent-link">
+            <button type="button" class="btn" data-copy="parent-link">Kopyala</button>
+        </div>
+        <p class="small muted" style="margin:0" th:text="'Kod: ' + ${parentInviteCode}">Kod</p>
+        <p class="small muted">Velin ders programını, çalışma özetini ve ödevlerini görür; sorularını ve
+            öğretmeninle yazışmalarını <strong>görmez</strong>.</p>
+    </div>
 </main>
 </body>
 </html>

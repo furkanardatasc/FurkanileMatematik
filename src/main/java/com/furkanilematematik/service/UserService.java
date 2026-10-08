@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -21,19 +20,17 @@ import java.util.Locale;
 @Service
 public class UserService {
 
-    /** Karışabilecek karakterler (0/O, 1/I) çıkarıldı; öğrenci kodu kolay yazsın. */
-    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final int CODE_LENGTH = 6;
-    private static final SecureRandom RANDOM = new SecureRandom();
-
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notifications;
+    private final ParentService parents;
 
-    public UserService(UserRepository users, PasswordEncoder passwordEncoder, NotificationService notifications) {
+    public UserService(UserRepository users, PasswordEncoder passwordEncoder, NotificationService notifications,
+                       ParentService parents) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.notifications = notifications;
+        this.parents = parents;
     }
 
     public User get(Long id) {
@@ -54,23 +51,41 @@ public class UserService {
         user.setRole(form.getRole());
         user.setPrivacyAcceptedAt(Instant.now());
 
-        if (form.getRole() == Role.TEACHER) {
-            // İlk kayıt olan öğretmen yönetici olur; sonrakiler onun onayını bekler
-            boolean firstTeacher = !users.existsByAdminTrue();
-            user.setAdmin(firstTeacher);
-            user.setStatus(firstTeacher ? UserStatus.ACTIVE : UserStatus.PENDING);
-            user.setInviteCode(newInviteCode());
-        } else {
-            if (form.getGradeLevel() == null) {
-                throw new BusinessException("Lütfen sınıfını seç.");
+        switch (form.getRole()) {
+            case TEACHER -> {
+                // İlk kayıt olan öğretmen yönetici olur; sonrakiler onun onayını bekler
+                boolean firstTeacher = !users.existsByAdminTrue();
+                user.setAdmin(firstTeacher);
+                user.setStatus(firstTeacher ? UserStatus.ACTIVE : UserStatus.PENDING);
+                user.setInviteCode(InviteCodes.generate(users::existsByInviteCode));
             }
-            user.setGradeLevel(form.getGradeLevel());
-            user.setStatus(UserStatus.ACTIVE);
-            if (StringUtils.hasText(form.getInviteCode())) {
-                user.getTeachers().add(findActiveTeacherByCode(form.getInviteCode()));
+            case STUDENT -> {
+                if (form.getGradeLevel() == null) {
+                    throw new BusinessException("Lütfen sınıfını seç.");
+                }
+                user.setGradeLevel(form.getGradeLevel());
+                user.setAdult(form.isAdult());
+                user.setStatus(UserStatus.ACTIVE);
+                if (StringUtils.hasText(form.getInviteCode())) {
+                    user.getTeachers().add(findActiveTeacherByCode(form.getInviteCode()));
+                }
+            }
+            case PARENT -> {
+                if (!StringUtils.hasText(form.getParentCode())) {
+                    throw new BusinessException("Çocuğunun veli davet kodunu yaz.");
+                }
+                if (!form.isParentConsent()) {
+                    throw new BusinessException("Devam etmek için çocuğunun verilerinin işlenmesine onay vermelisin.");
+                }
+                user.setStatus(UserStatus.ACTIVE);
             }
         }
-        return users.save(user);
+        User saved = users.save(user);
+        if (saved.isParent()) {
+            // Kayıt ile çocuğa bağlanma aynı işlemde: kod geçersizse hesap da açılmaz
+            parents.link(saved.getId(), form.getParentCode());
+        }
+        return saved;
     }
 
     /** Öğrenciyi davet koduyla bir öğretmene bağlar ve öğretmeni döner. */
@@ -117,7 +132,7 @@ public class UserService {
     @Transactional
     public String regenerateInviteCode(Long teacherId) {
         User teacher = get(teacherId);
-        teacher.setInviteCode(newInviteCode());
+        teacher.setInviteCode(InviteCodes.generate(users::existsByInviteCode));
         return teacher.getInviteCode();
     }
 
@@ -130,20 +145,7 @@ public class UserService {
     }
 
     private User findActiveTeacherByCode(String code) {
-        String normalized = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
-        return users.findByInviteCodeAndRoleAndStatus(normalized, Role.TEACHER, UserStatus.ACTIVE)
+        return users.findByInviteCodeAndRoleAndStatus(InviteCodes.normalize(code), Role.TEACHER, UserStatus.ACTIVE)
                 .orElseThrow(() -> new BusinessException("Bu davet kodu geçersiz. Öğretmeninden kodu tekrar iste."));
-    }
-
-    private String newInviteCode() {
-        String code;
-        do {
-            StringBuilder sb = new StringBuilder(CODE_LENGTH);
-            for (int i = 0; i < CODE_LENGTH; i++) {
-                sb.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
-            }
-            code = sb.toString();
-        } while (users.existsByInviteCode(code));
-        return code;
     }
 }

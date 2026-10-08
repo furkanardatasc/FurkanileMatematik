@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface ReviewItemRepository extends JpaRepository<ReviewItem, Long> {
 
@@ -32,6 +33,12 @@ public interface ReviewItemRepository extends JpaRepository<ReviewItem, Long> {
     List<Object[]> countDueByStudent(@Param("now") Instant now);
 
     boolean existsByStudentIdAndQuestionId(Long studentId, Long questionId);
+
+    /** Veli ekranı: asıl sorunun tekrar kartı. */
+    Optional<ReviewItem> findByStudentIdAndQuestionId(Long studentId, Long questionId);
+
+    /** Veli ekranı: soruya ait onaylı benzer soruların tekrar kartları. */
+    List<ReviewItem> findByStudentIdAndGeneratedQuestionSourceQuestionId(Long studentId, Long questionId);
 
     boolean existsByStudentIdAndGeneratedQuestionId(Long studentId, Long generatedQuestionId);
 }

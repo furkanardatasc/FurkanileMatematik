@@ -24,6 +24,11 @@
         </ul>
     </th:block>
 
+    <th:block th:unless="${sessions.isEmpty()}">
+        <h2 class="h3" id="notlar">📝 Ders notları ve ödevler</h2>
+        <div th:replace="~{fragments/layout :: sessionNotes(${sessions})}"></div>
+    </th:block>
+
     <th:block th:unless="${upcoming.isEmpty()}">
         <h2 class="h3">Yaklaşan dersler</h2>
         <div class="card occurrences">

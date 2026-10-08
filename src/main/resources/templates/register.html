@@ -16,6 +16,7 @@
                 <legend class="sr-only">Hesap türü</legend>
                 <label><input type="radio" th:field="*{role}" value="STUDENT"><span>Öğrenciyim</span></label>
                 <label><input type="radio" th:field="*{role}" value="TEACHER"><span>Öğretmenim</span></label>
+                <label><input type="radio" th:field="*{role}" value="PARENT"><span>Veliyim</span></label>
             </fieldset>
 
             <label>Ad soyad
@@ -45,6 +46,28 @@
                            placeholder="ör. K7M2QX">
                     <small class="muted">Şimdi yoksa sonra da ekleyebilirsin.</small>
                 </label>
+                <label class="check consent">
+                    <input type="checkbox" th:field="*{adult}">
+                    <span>18 yaşındayım ya da büyüğüm <span class="muted">(veli onayı gerekmez)</span></span>
+                </label>
+                <p class="muted small" style="margin:0">18 yaşından küçüksen kayıttan sonra velini davet edeceksin.
+                    Velin onay verene kadar her şeyi kullanabilirsin; sadece yapay zeka özellikleri kapalı kalır.</p>
+            </div>
+
+            <div class="parent-only">
+                <label>Çocuğunun veli davet kodu
+                    <input type="text" th:field="*{parentCode}" autocapitalize="characters" maxlength="12"
+                           placeholder="ör. M4K9TZ" class="code-input">
+                    <small class="muted">Çocuğunun uygulamadaki "Velini davet et" bölümünde yazar.</small>
+                    <small class="field-error" th:if="${#fields.hasErrors('parentCode')}" th:errors="*{parentCode}"></small>
+                </label>
+                <label class="check consent">
+                    <input type="checkbox" th:field="*{parentConsent}">
+                    <span>Çocuğumun kişisel verilerinin aydınlatma metninde anlatıldığı şekilde işlenmesine ve soru
+                        fotoğraflarının yapay zeka (Google Gemini) için yurt dışına aktarılmasına <strong>veli olarak onay
+                        veriyorum</strong>.</span>
+                </label>
+                <small class="field-error" th:if="${#fields.hasErrors('parentConsent')}" th:errors="*{parentConsent}"></small>
             </div>
 
             <p class="teacher-only muted small">
@@ -54,7 +77,7 @@
             <label class="check consent">
                 <input type="checkbox" th:field="*{privacyAccepted}">
                 <span><a th:href="@{/gizlilik}" target="_blank" rel="noopener">Aydınlatma metnini</a> okudum ve
-                    kabul ediyorum. 18 yaşından küçüksem velimin onayı var.</span>
+                    kabul ediyorum.</span>
             </label>
             <small class="field-error" th:if="${#fields.hasErrors('privacyAccepted')}" th:errors="*{privacyAccepted}"></small>
 

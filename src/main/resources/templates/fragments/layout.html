@@ -35,6 +35,9 @@
                 <a th:if="${showCalendar}" th:href="@{/ogrenci/takvim}">Ders takvimi</a>
                 <a th:href="@{/ogrenci/ogretmenlerim}">Öğretmenlerim</a>
             </th:block>
+            <th:block th:if="${me.parent}">
+                <a th:href="@{/veli}">Çocuklarım</a>
+            </th:block>
             <th:block th:if="${me.teacher and !me.pending}">
                 <a th:href="@{/ogretmen}">Gelen sorular</a>
                 <a th:href="@{/ogretmen/benzer-sorular}">Benzer sorular<span class="nav-badge"
@@ -128,6 +131,38 @@
     <option th:each="l : ${#strings.arraySplit('A,B,C,D,E', ',')}" th:value="${l}" th:selected="${choice == l}"
             th:text="${l}">A</option>
 </select>
+
+<!-- Yapılan derslerin notları ve ödevleri (öğrenci ve veli görür) -->
+<div th:fragment="sessionNotes(sessions)" class="session-notes">
+    <th:block th:each="s : ${sessions}">
+        <article th:if="${s.hasNote() or s.absent}" class="card session-note">
+            <div class="progress-head">
+                <strong th:text="${s.dayLabel}">6 Ekim Salı</strong>
+                <span class="badge badge-muted" th:if="${s.absent}">Gelmedi</span>
+            </div>
+            <p class="pre" th:if="${s.summary != null}" th:text="${s.summary}">Bugün üslü ifadeleri bitirdik.</p>
+            <p class="homework pre" th:if="${s.homework != null}"><strong>Ödev:</strong> <span th:text="${s.homework}">20 soru</span></p>
+        </article>
+    </th:block>
+    <p class="muted" th:if="${sessions.?[hasNote() or absent].isEmpty()}">Henüz ders notu yok.</p>
+</div>
+
+<!-- Öğretmen–öğrenci hesabı: ders ücreti, yapılan dersler, bakiye -->
+<div th:fragment="accountSummary(a, showTeacher)" class="account-summary">
+    <p class="small muted" th:if="${showTeacher}" style="margin:0 0 .25rem" th:text="${a.teacher.fullName}">Öğretmen</p>
+    <div class="balance" th:classappend="${a.inDebt} ? 'is-debt' : (${a.inCredit} ? 'is-credit' : 'is-even')">
+        <span class="balance-label" th:text="${a.inDebt} ? 'Ödenecek' : (${a.inCredit} ? 'Fazla ödeme' : 'Hesap')">Ödenecek</span>
+        <strong th:text="${a.inDebt or a.inCredit} ? ${a.balanceLabel} : 'Borç yok ✓'">1.500 ₺</strong>
+    </div>
+    <dl class="answers small">
+        <dt>Ders ücreti</dt><dd th:text="${a.fee != null} ? ${a.feeLabel} + ' / ders' : 'Henüz girilmedi'">750 ₺ / ders</dd>
+        <dt>Yapılan ders</dt><dd th:text="${a.doneCount} + ' (bu ay ' + ${a.thisMonthCount} + ')' + (${a.absentCount > 0} ? ' · ' + ${a.absentCount} + ' kez gelmedi' : '')">8 (bu ay 3)</dd>
+        <dt>Toplam</dt><dd th:text="${a.chargedLabel}">6.000 ₺</dd>
+        <dt>Ödenen</dt><dd th:text="${a.paidLabel}">4.500 ₺</dd>
+    </dl>
+    <p class="small muted" th:if="${a.unpricedCount > 0}"
+       th:text="${a.unpricedCount} + ' dersin ücreti henüz girilmedi; toplama dahil değil.'">2 dersin ücreti girilmedi</p>
+</div>
 
 <!-- Konu konu tekrar durumu. studentView: öğrenciye "test çöz" butonu gösterilir -->
 <div th:fragment="topicStats(overview, studentView)" class="topic-list">

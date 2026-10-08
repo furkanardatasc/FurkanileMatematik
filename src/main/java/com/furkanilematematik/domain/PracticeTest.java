@@ -52,6 +52,11 @@ public class PracticeTest {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    /** "Bu soruya özel test" ise kaynak soru (veli ekranında "soruya özel test çözüldü mü" için). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "source_question_id")
+    private Question sourceQuestion;
+
     @OneToMany(mappedBy = "test", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
     private List<PracticeTestItem> items = new ArrayList<>();
@@ -72,6 +77,14 @@ public class PracticeTest {
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
+    }
+
+    public void setSourceQuestion(Question sourceQuestion) {
+        this.sourceQuestion = sourceQuestion;
+    }
+
+    public Question getSourceQuestion() {
+        return sourceQuestion;
     }
 
     public PracticeTestItem itemAt(int position) {

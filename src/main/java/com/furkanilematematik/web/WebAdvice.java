@@ -56,6 +56,9 @@ public class WebAdvice {
             model.addAttribute("dueReviewCount", reviews.dueCount(me.getId()));
             return;
         }
+        if (me.isParent()) {
+            return;
+        }
         if (me.isGivesLessons()) {
             model.addAttribute("pendingLessonCount", calendar.pendingRequestCount(me.getId()));
         }

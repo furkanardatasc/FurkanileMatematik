@@ -41,6 +41,9 @@ public class HomeController {
         if (me.isStudent()) {
             return "redirect:/ogrenci";
         }
+        if (me.isParent()) {
+            return "redirect:/veli";
+        }
         return me.isPending() ? "redirect:/onay-bekliyor" : "redirect:/ogretmen";
     }
 

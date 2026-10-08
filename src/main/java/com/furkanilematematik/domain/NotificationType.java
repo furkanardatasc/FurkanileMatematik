@@ -13,7 +13,12 @@ public enum NotificationType {
     LESSON_CANCELLED("🚫"),
     LESSON_MOVED("↪️"),
     LESSON_ENDED("🏁"),
-    ACCOUNT_APPROVED("🎉");
+    ACCOUNT_APPROVED("🎉"),
+    CONSENT_GIVEN("🤝"),
+    LESSON_NOTE("📝"),
+    PARENT_MESSAGE("✉️"),
+    PAYMENT_RECORDED("💰"),
+    WEEKLY_SUMMARY("📊");
 
     private final String icon;
 

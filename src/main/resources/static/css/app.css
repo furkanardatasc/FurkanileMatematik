@@ -244,10 +244,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .segmented input:checked + span { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .segmented input:focus-visible + span { outline: 2px solid var(--primary); }
 
-/* Kayıt formunda role göre alanlar */
-.student-only { display: flex; flex-direction: column; gap: .9rem; }
-.register-form:has(input[value=TEACHER]:checked) .student-only { display: none; }
-.register-form:has(input[value=STUDENT]:checked) .teacher-only { display: none; }
+/* Kayıt formunda role göre alanlar: sadece seçili rolün alanları görünür */
+.student-only, .parent-only { display: flex; flex-direction: column; gap: .9rem; }
+.register-form:not(:has(input[value=STUDENT]:checked)) .student-only { display: none; }
+.register-form:not(:has(input[value=TEACHER]:checked)) .teacher-only { display: none; }
+.register-form:not(:has(input[value=PARENT]:checked)) .parent-only { display: none; }
+.segmented:has(input[value=PARENT]) { grid-template-columns: repeat(3, 1fr); }
 
 .photo-drop {
     position: relative;
@@ -694,3 +696,33 @@ details summary { cursor: pointer; color: var(--primary); padding: .25rem 0; }
 .consent input { margin-top: .25rem; }
 .legal h2 { margin-top: 1.5rem; }
 .legal p, .legal li { line-height: 1.65; }
+
+/* ---------- Veli bölümü ---------- */
+
+.section-tabs { position: sticky; top: 3.5rem; z-index: 5; background: var(--bg); padding: .4rem 0; margin-bottom: .5rem; }
+section[id], h2[id] { scroll-margin-top: 7rem; }
+
+.progress-list { padding: 0; }
+.progress-item { padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
+.progress-item:last-child { border-bottom: none; }
+.progress-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.checklist { list-style: none; padding: 0; margin: .4rem 0 0; display: grid; gap: .15rem; }
+.checklist li::before { display: inline-block; width: 1.4rem; }
+.checklist li.ok::before { content: "✅"; }
+.checklist li.wait::before { content: "⏳"; }
+.checklist li.wait { color: var(--muted); }
+
+.balance { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1rem;
+    border-radius: 10px; margin-bottom: .5rem; }
+.balance strong { font-size: 1.35rem; }
+.balance.is-debt { background: var(--warning-soft); color: var(--warning); }
+.balance.is-credit, .balance.is-even { background: var(--success-soft); color: var(--success); }
+.account-card .row-form { margin-top: .75rem; }
+.account-card input[type=number] { flex: 1 1 8rem; min-width: 0; }
+.payment-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); gap: .5rem; }
+.account-card .list.plain { margin-top: .75rem; }
+
+.session-notes { display: flex; flex-direction: column; }
+.session-note p { margin: .35rem 0 0; }
+.homework { background: var(--primary-soft); padding: .5rem .75rem; border-radius: 10px; }
+.homework-card { border-left: 4px solid var(--primary); }

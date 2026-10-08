@@ -19,4 +19,14 @@ public interface WeeklyLessonRepository extends JpaRepository<WeeklyLesson, Long
             Long studentId, Collection<WeeklyLessonStatus> statuses);
 
     long countByTeacherIdAndStatus(Long teacherId, WeeklyLessonStatus status);
+
+    /** Yapılan dersleri kaydetmek için: aktif ve bitmiş haftalık dersler. */
+    @EntityGraph(attributePaths = {"student", "teacher"})
+    List<WeeklyLesson> findByStatusIn(Collection<WeeklyLessonStatus> statuses);
+
+    @EntityGraph(attributePaths = {"student", "teacher"})
+    List<WeeklyLesson> findByTeacherIdAndStatusIn(Long teacherId, Collection<WeeklyLessonStatus> statuses);
+
+    @EntityGraph(attributePaths = {"student", "teacher"})
+    List<WeeklyLesson> findByStudentIdAndStatusIn(Long studentId, Collection<WeeklyLessonStatus> statuses);
 }

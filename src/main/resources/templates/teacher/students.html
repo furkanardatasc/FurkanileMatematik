@@ -28,6 +28,7 @@
                 <a class="plain-link" th:href="@{/ogretmen/ogrenciler/{id}(id=${row.student.id})}"
                    th:text="${row.student.fullName}">Öğrenci</a>
                 <div class="muted small" th:text="${row.student.gradeLabel}">8. sınıf</div>
+                <span class="badge badge-waiting" th:if="${row.student.awaitingParentConsent}">Veli onayı bekleniyor</span>
             </div>
             <div class="right small">
                 <span class="badge badge-waiting" th:if="${row.waiting > 0}" th:text="${row.waiting} + ' bekliyor'">1 bekliyor</span>

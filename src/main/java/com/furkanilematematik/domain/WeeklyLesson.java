@@ -53,6 +53,14 @@ public class WeeklyLesson {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Dersin başladığı an (onaylandı ya da atandı). Bundan önceki haftalar sayılmaz. */
+    @Column(name = "active_from")
+    private Instant activeFrom;
+
+    /** Öğretmen haftalık dersi bitirdiyse. Bundan sonraki haftalar sayılmaz. */
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
     protected WeeklyLesson() {
     }
 
@@ -65,6 +73,27 @@ public class WeeklyLesson {
         this.endTime = endTime;
         this.status = status;
         this.note = note;
+        if (status == WeeklyLessonStatus.ACTIVE) {
+            this.activeFrom = Instant.now();
+        }
+    }
+
+    public void activate() {
+        status = WeeklyLessonStatus.ACTIVE;
+        activeFrom = Instant.now();
+    }
+
+    public void end() {
+        status = WeeklyLessonStatus.ENDED;
+        endedAt = Instant.now();
+    }
+
+    public Instant getActiveFrom() {
+        return activeFrom;
+    }
+
+    public Instant getEndedAt() {
+        return endedAt;
     }
 
     @PrePersist

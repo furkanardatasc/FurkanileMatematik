@@ -159,7 +159,7 @@ public class CalendarService {
             throw new BusinessException("Bu talep zaten değerlendirilmiş.");
         }
         requireNoOverlap(teacherId, lesson.getDayOfWeek(), lesson.getStartTime(), lesson.getEndTime(), lesson.getId());
-        lesson.setStatus(WeeklyLessonStatus.ACTIVE);
+        lesson.activate();
         notifyStudent(lesson, NotificationType.LESSON_APPROVED, "Haftalık dersin onaylandı", lesson.getScheduleLabel());
         return lesson;
     }
@@ -205,13 +205,19 @@ public class CalendarService {
         if (!lesson.isActive()) {
             throw new BusinessException("Bu ders zaten aktif değil.");
         }
-        lesson.setStatus(WeeklyLessonStatus.ENDED);
+        lesson.end();
         notifyStudent(lesson, NotificationType.LESSON_ENDED, "Haftalık dersin sona erdi", lesson.getScheduleLabel());
         return lesson;
     }
 
     private void notifyStudent(WeeklyLesson lesson, NotificationType type, String title, String body) {
-        notifications.notify(lesson.getStudent().getId(), type, title, body, "/ogrenci/takvim");
+        Long studentId = lesson.getStudent().getId();
+        notifications.notify(studentId, type, title, body, "/ogrenci/takvim");
+        // Ders programını etkileyen her değişiklik veliye de gider (reddedilen talepler hariç)
+        if (type != NotificationType.LESSON_REJECTED) {
+            notifications.notifyParents(studentId, null, type, lesson.getStudent().getFullName() + ": " + title, body,
+                    "/veli/cocuk/" + studentId + "#dersler");
+        }
     }
 
     /** "13 Ekim Salı 18:00" */

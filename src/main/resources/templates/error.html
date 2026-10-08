@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Hata')}"></head>
+<body>
+<main class="container narrow">
+    <div class="card center">
+        <div class="empty-icon">🤔</div>
+        <h1 class="h2" th:text="${status == 404} ? 'Sayfa bulunamadı' : (${status == 403} ? 'Bu sayfaya erişimin yok' : 'Bir şeyler ters gitti')">
+            Bir şeyler ters gitti
+        </h1>
+        <p class="muted" th:text="'Hata kodu: ' + ${status}">Hata kodu</p>
+        <a href="/" class="btn btn-primary">Ana sayfaya dön</a>
+    </div>
+</main>
+</body>
+</html>

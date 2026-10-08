@@ -1,0 +1,75 @@
+# Sunucuda tek komutla kurulum:  docker compose up -d --build
+# Ayarlar .env dosyasından okunur (.env.example'ı kopyalayıp doldur).
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: furkanilematematik
+      POSTGRES_USER: furkan_app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env dosyasında DB_PASSWORD olmalı}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U furkan_app -d furkanilematematik"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/furkanilematematik
+      DB_USER: furkan_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      REMEMBER_ME_KEY: ${REMEMBER_ME_KEY:?.env dosyasında REMEMBER_ME_KEY olmalı}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PUSH_SUBJECT: mailto:${YONETICI_EPOSTA:?.env dosyasında YONETICI_EPOSTA olmalı}
+      GUVENLI_CEREZ: ${GUVENLI_CEREZ:-true}
+    volumes:
+      - uploads:/app/uploads
+    expose:
+      - "8080"
+
+  # Otomatik https (Let's Encrypt) ve uygulamaya yönlendirme
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ALAN_ADI: ${ALAN_ADI:?.env dosyasında ALAN_ADI olmalı}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # Her gün veritabanı ve fotoğraf yedeği (./yedekler klasörüne, 14 gün saklanır)
+  yedek:
+    image: postgres:18
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+      TZ: Europe/Istanbul
+    volumes:
+      - ./yedekler:/yedekler
+      - uploads:/uploads:ro
+      - ./deploy/yedekle.sh:/yedekle.sh:ro
+    entrypoint: ["sh", "/yedekle.sh"]
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

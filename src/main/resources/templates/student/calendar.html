@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Ders takvimi')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Ders takvimi</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <th:block th:unless="${lessons.isEmpty()}">
+        <h2 class="h3">Haftalık dersim</h2>
+        <ul class="list card">
+            <li th:each="l : ${lessons}">
+                <div class="grow">
+                    <div><strong th:text="${l.scheduleLabel}">Her Salı 17:00–18:00</strong></div>
+                    <div class="muted small" th:text="${l.teacher.fullName}">Öğretmen</div>
+                </div>
+                <span class="badge" th:classappend="'badge-' + ${l.status.cssClass}" th:text="${l.status.label}">Her hafta</span>
+                <form th:if="${l.requested}" th:action="@{/ogrenci/dersler/{id}/geri-cek(id=${l.id})}" method="post"
+                      class="inline" data-confirm="Talebin geri çekilsin mi?">
+                    <button type="submit" class="link-button small">Geri çek</button>
+                </form>
+            </li>
+        </ul>
+    </th:block>
+
+    <th:block th:unless="${upcoming.isEmpty()}">
+        <h2 class="h3">Yaklaşan dersler</h2>
+        <div class="card occurrences">
+            <div th:each="o : ${upcoming}" class="occurrence" th:classappend="${o.cancelled} ? 'is-cancelled'">
+                <div class="occ-main">
+                    <div class="grow">
+                        <div class="occ-time" th:text="${o.dayLabel} + ' · ' + ${o.timeLabel}">Salı 17:00–18:00</div>
+                        <div class="muted small" th:text="${o.teacher.fullName}">Öğretmen</div>
+                        <div class="small text-danger" th:if="${o.cancelled}">Bu hafta ders yok</div>
+                        <div class="small text-warning" th:if="${o.moved}"
+                             th:text="'Bu hafta taşındı · normalde ' + ${o.plannedLabel}">Taşındı</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </th:block>
+
+    <p class="muted" th:if="${selected == null}">Öğretmenlerinden şu an özel ders veren yok.</p>
+
+    <th:block th:if="${selected != null}">
+        <nav class="tabs" th:if="${teachers.size() > 1}">
+            <a th:each="t : ${teachers}" th:href="@{/ogrenci/takvim(ogretmen=${t.id})}"
+               th:classappend="${t.id == selected.id} ? 'active'" th:text="${t.fullName}">Öğretmen</a>
+        </nav>
+
+        <h2 class="h3">
+            Haftalık ders iste
+            <span class="muted small" th:text="'· ' + ${selected.fullName} + ' (' + ${selected.lessonMinutes} + ' dk)'">(60 dk)</span>
+        </h2>
+        <p class="muted small">Bir saate dokun. Öğretmenin onaylayınca her hafta o saatte dersin olur.
+            Öğretmeninle başka bir saatte anlaştıysanız o da buradan ekleyebilir.</p>
+
+        <div class="card">
+            <div th:each="d : ${freeDays}" class="slot-day">
+                <div class="slot-day-label" th:text="${d.label}">Salı</div>
+                <div class="slots">
+                    <a th:each="s : ${d.slots}" class="slot"
+                       th:href="@{/ogrenci/takvim/talep(ogretmen=${selected.id}, gun=${s.dayOfWeek}, saat=${s.startLabel})}"
+                       th:text="${s.startLabel}">17:00</a>
+                </div>
+            </div>
+            <div class="empty" th:if="${freeDays.isEmpty()}">
+                <div class="empty-icon">🗓️</div>
+                <p>Şu an boş haftalık saat yok.</p>
+            </div>
+        </div>
+    </th:block>
+</main>
+</body>
+</html>

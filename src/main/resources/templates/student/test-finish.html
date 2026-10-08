@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Testi bitir')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1 th:text="${test.title}">Tekrar testi</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="card center">
+        <div class="empty-icon">🏁</div>
+        <p><strong th:text="${test.answeredCount} + ' / ' + ${test.totalCount}">8 / 8</strong> soruyu cevapladın.</p>
+        <th:block th:if="${test.answeredCount < test.totalCount}">
+            <p class="small muted">Cevaplamadığın sorular yanlış sayılır:</p>
+            <nav class="test-dots" style="justify-content:center">
+                <a th:each="i : ${test.items}" th:unless="${i.answered}"
+                   th:href="@{/ogrenci/testler/{id}/{p}(id=${test.id}, p=${i.position})}" th:text="${i.position}">3</a>
+            </nav>
+        </th:block>
+        <form th:action="@{/ogrenci/testler/{id}/bitir(id=${test.id})}" method="post" data-once>
+            <button type="submit" class="btn btn-primary btn-block" data-busy-text="Sonuçlar hazırlanıyor…">
+                Testi bitir ve sonuçları gör</button>
+        </form>
+        <p class="small"><a th:href="@{/ogrenci/testler/{id}/1(id=${test.id})}">← Cevaplarımı kontrol et</a></p>
+    </section>
+</main>
+</body>
+</html>

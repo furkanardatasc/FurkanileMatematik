@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Öğrenci')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="@{/ogretmen/ogrenciler}" class="back">← Öğrencilerim</a>
+    <h1 th:text="${student.fullName}">Öğrenci</h1>
+    <p class="muted" th:text="${student.gradeLabel}" style="margin-top:-.75rem">8. sınıf</p>
+
+    <section class="card review-hero">
+        <div class="hero-stats">
+            <div><strong th:text="${overview.due}">3</strong><span>tekrar zamanı gelen</span></div>
+            <div><strong th:text="${overview.open}">7</strong><span>henüz öğrenilmemiş</span></div>
+            <div><strong th:text="${overview.mastered}">2</strong><span>öğrenildi</span></div>
+        </div>
+    </section>
+
+    <section class="card advice-card" th:if="${advice != null}">
+        <div class="advice-head">
+            <strong>🤖 Yapay zekanın öğrenciye önerisi</strong>
+            <span class="muted small" th:text="${advice.createdAtLabel}">dün</span>
+        </div>
+        <div class="math pre" th:text="${advice.body}">Öneri</div>
+    </section>
+
+    <h2 class="h3">Zorlandığı konular</h2>
+    <div th:replace="~{fragments/layout :: topicStats(${overview}, false)}"></div>
+
+    <th:block th:unless="${overview.recentTests.isEmpty()}">
+        <h2 class="h3">Son testleri</h2>
+        <ul class="list card">
+            <li th:each="t : ${overview.recentTests}">
+                <div class="grow">
+                    <div th:text="${t.title}">Tekrar testi</div>
+                    <div class="muted small" th:text="${t.createdAtLabel} + ' · ' + ${t.totalCount} + ' soru'">dün · 8 soru</div>
+                </div>
+                <span th:if="${t.finished}" class="score"
+                      th:classappend="${t.scorePercent >= 70} ? 'score-good' : (${t.scorePercent >= 40} ? 'score-mid' : 'score-low')"
+                      th:text="${t.correctCount} + '/' + ${t.totalCount}">6/8</span>
+                <span th:unless="${t.finished}" class="badge">Devam ediyor</span>
+            </li>
+        </ul>
+    </th:block>
+</main>
+</body>
+</html>

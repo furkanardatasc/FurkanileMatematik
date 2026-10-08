@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title th:text="${title} + ' · FurkanileMatematik'">FurkanileMatematik</title>
+    <meta name="theme-color" content="#3157d5">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/img/icon.svg}">
+    <link rel="apple-touch-icon" th:href="@{/img/icon-180.png}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FurkanileMat">
+    <!-- JavaScript ile yapılan POST istekleri (bildirim aboneliği) için -->
+    <meta name="csrf-token" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="csrf-header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+    <script defer th:src="@{/js/app.js}"></script>
+</head>
+
+<body>
+
+<header th:fragment="nav" class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/}"><span class="brand-mark">π</span><span>FurkanileMatematik</span></a>
+        <nav th:if="${me != null}" class="nav">
+            <th:block th:if="${me.student}">
+                <a th:href="@{/ogrenci}">Sorularım</a>
+                <a th:href="@{/ogrenci/tekrar}">Tekrar<span class="nav-badge"
+                        th:if="${dueReviewCount != null and dueReviewCount > 0}"
+                        th:text="${dueReviewCount}">2</span></a>
+                <a th:if="${showCalendar}" th:href="@{/ogrenci/takvim}">Ders takvimi</a>
+                <a th:href="@{/ogrenci/ogretmenlerim}">Öğretmenlerim</a>
+            </th:block>
+            <th:block th:if="${me.teacher and !me.pending}">
+                <a th:href="@{/ogretmen}">Gelen sorular</a>
+                <a th:href="@{/ogretmen/benzer-sorular}">Benzer sorular<span class="nav-badge"
+                        th:if="${pendingGeneratedCount != null and pendingGeneratedCount > 0}"
+                        th:text="${pendingGeneratedCount}">3</span></a>
+                <a th:href="@{/ogretmen/takvim}">Takvim<span class="nav-badge"
+                        th:if="${pendingLessonCount != null and pendingLessonCount > 0}"
+                        th:text="${pendingLessonCount}">1</span></a>
+                <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a>
+                <a th:if="${me.admin}" th:href="@{/yonetim}">Yönetim</a>
+            </th:block>
+            <a th:href="@{/bildirimler}" class="bell" aria-label="Bildirimler">🔔<span class="nav-badge"
+                    th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                    th:text="${unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}">2</span></a>
+            <form th:action="@{/cikis}" method="post" class="inline">
+                <button type="submit" class="link-button">Çıkış</button>
+            </form>
+        </nav>
+    </div>
+</header>
+
+<!-- Telefon bildirimleri henüz açılmadıysa küçük bir davet (JS gösterir) -->
+<div th:fragment="pushPrompt" class="card notice push-prompt" data-push-prompt hidden>
+    <div class="grow">
+        <strong>📱 Bildirimleri aç</strong>
+        <p class="small" style="margin:.15rem 0 0">Yeni soru, cevap ve dersler telefonuna bildirim olarak gelsin.</p>
+    </div>
+    <a th:href="@{/bildirimler}" class="btn btn-primary">Aç</a>
+</div>
+
+<div th:fragment="flash">
+    <div class="alert alert-error" th:if="${hata}" th:text="${hata}" role="alert">Hata</div>
+    <div class="alert alert-ok" th:if="${basari}" th:text="${basari}" role="status">Tamam</div>
+</div>
+
+<!-- Soru listesindeki kart. showStudent: öğretmen ekranında öğrenci adı, öğrenci ekranında öğretmen adı -->
+<a th:fragment="questionCard(q, showStudent)" class="qcard" th:href="@{/sorular/{id}(id=${q.id})}">
+    <img class="qthumb" th:src="@{/dosya/soru/{id}(id=${q.id})}" alt="Soru fotoğrafı" loading="lazy">
+    <div class="qbody">
+        <div class="qmeta">
+            <span class="badge" th:classappend="'badge-' + ${q.status.cssClass}" th:text="${q.status.label}">Bekliyor</span>
+            <span class="muted small" th:text="${q.updatedAtLabel}">az önce</span>
+        </div>
+        <div class="qtitle" th:text="${showStudent} ? ${q.student.fullName} : ${q.teacher.fullName}">Ad</div>
+        <div class="muted small" th:text="${q.topic != null} ? ${q.topic.name} : 'Konu belirtilmedi'">Konu</div>
+        <div class="qnote" th:if="${q.note != null}" th:text="${q.note}">Not</div>
+    </div>
+</a>
+
+<!-- Yapay zekanın ürettiği, onay bekleyen soru. back='soru' ise işlemden sonra soru sayfasına dönülür -->
+<form th:fragment="generatedForm(g, back)" class="gen-card" method="post"
+      th:action="@{/ogretmen/benzer-sorular/{id}/onayla(id=${g.id})}">
+    <input type="hidden" name="geri" th:value="${back}">
+    <div class="math pre gen-body" th:text="${g.body}">Soru</div>
+    <p class="small gen-answer"><strong>Cevap:</strong> <span class="math" th:text="${g.answer}">B</span></p>
+    <details th:if="${g.solution != null}">
+        <summary class="small">Çözümü gör</summary>
+        <div class="math pre small" th:text="${g.solution}">Çözüm</div>
+    </details>
+    <details class="gen-edit">
+        <summary class="small">✎ Düzenle</summary>
+        <div class="form">
+            <label>Soru <textarea name="body" rows="6" th:text="${g.body}"></textarea></label>
+            <label>Cevap <input type="text" name="answer" th:value="${g.answer}"></label>
+            <label>Çözüm <textarea name="solution" rows="5" th:text="${g.solution}"></textarea></label>
+            <div class="row-form" style="margin-top:0">
+                <label>Şık sayısı
+                    <select th:replace="~{fragments/layout :: choiceCountSelect(${g.choiceCount})}"></select>
+                </label>
+                <label>Doğru şık
+                    <select th:replace="~{fragments/layout :: answerChoiceSelect(${g.answerChoice})}"></select>
+                </label>
+            </div>
+        </div>
+    </details>
+    <div class="actions">
+        <button type="submit" class="btn btn-success">✓ Onayla</button>
+        <button type="submit" class="btn btn-danger"
+                th:formaction="@{/ogretmen/benzer-sorular/{id}/sil(id=${g.id})}">Sil</button>
+    </div>
+</form>
+
+<!-- Cevap anahtarı seçimleri: şık sayısı (0 = şıksız) ve doğru şık -->
+<select th:fragment="choiceCountSelect(count)" name="choiceCount">
+    <option value="0" th:selected="${count == null}">Şıksız</option>
+    <option th:each="n : ${#numbers.sequence(2, 5)}" th:value="${n}" th:selected="${count == n}"
+            th:text="${n} + ' şık'">5 şık</option>
+</select>
+<select th:fragment="answerChoiceSelect(choice)" name="answerChoice">
+    <option value="" th:selected="${choice == null}">—</option>
+    <option th:each="l : ${#strings.arraySplit('A,B,C,D,E', ',')}" th:value="${l}" th:selected="${choice == l}"
+            th:text="${l}">A</option>
+</select>
+
+<!-- Konu konu tekrar durumu. studentView: öğrenciye "test çöz" butonu gösterilir -->
+<div th:fragment="topicStats(overview, studentView)" class="topic-list">
+    <div th:each="t : ${overview.topics}" class="card topic-card">
+        <div class="topic-head">
+            <strong th:text="${t.name}">Üslü ifadeler</strong>
+            <span class="small muted" th:text="${t.mastered} + '/' + ${t.total} + ' öğrenildi'">1/5 öğrenildi</span>
+        </div>
+        <div class="progress"><div class="progress-bar" th:style="'width:' + ${t.progressPercent} + '%'"></div></div>
+        <div class="small topic-meta">
+            <span th:if="${t.due > 0}" class="badge badge-waiting" th:text="${t.due} + ' tekrar bekliyor'">2 tekrar bekliyor</span>
+            <span class="muted" th:if="${t.accuracyPercent != null}" th:text="'Başarı %' + ${t.accuracyPercent}">Başarı %60</span>
+            <span class="muted" th:if="${t.wrong > 0}" th:text="${t.wrong} + ' yanlış'">3 yanlış</span>
+            <span class="muted" th:if="${t.attempts == 0}">Henüz denenmedi</span>
+        </div>
+        <form th:if="${studentView and t.open > 0}" th:action="@{/ogrenci/tekrar/konu/{k}/test(k=${t.key})}"
+              method="post" data-once>
+            <button type="submit" class="btn btn-block" data-busy-text="Hazırlanıyor…"
+                    th:text="'Bu konudan test çöz (' + ${t.open > 20 ? 20 : t.open} + ' soru)'">Bu konudan test çöz</button>
+        </form>
+    </div>
+    <p th:if="${overview.topics.isEmpty()}" class="muted">Henüz tekrar edilecek soru yok.</p>
+</div>
+
+</body>
+</html>

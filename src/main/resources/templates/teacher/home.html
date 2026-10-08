@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Gelen sorular')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div th:replace="~{fragments/layout :: pushPrompt}"></div>
+
+    <div class="page-head">
+        <h1>Gelen sorular</h1>
+    </div>
+
+    <nav class="tabs">
+        <a th:each="s : ${statuses}" th:href="@{/ogretmen(durum=${s.name()})}"
+           th:classappend="${status == s} ? 'active'">
+            <span th:text="${s.label}">Bekliyor</span>
+            <span class="count" th:text="${counts[s.name()]}">0</span>
+        </a>
+        <a th:href="@{/ogretmen(durum='TUMU')}" th:classappend="${status == null} ? 'active'">Tümü</a>
+    </nav>
+
+    <div class="qlist" th:unless="${questions.isEmpty()}">
+        <th:block th:each="q : ${questions}"><a th:replace="~{fragments/layout :: questionCard(${q}, true)}"></a></th:block>
+    </div>
+
+    <div class="empty" th:if="${questions.isEmpty()}">
+        <div class="empty-icon" th:text="${status != null and status.name() == 'WAITING'} ? '🎉' : '📭'">📭</div>
+        <p th:if="${status != null and status.name() == 'WAITING'}">Bekleyen soru yok.</p>
+        <p th:unless="${status != null and status.name() == 'WAITING'}">Bu sekmede soru yok.</p>
+        <p class="muted small">Öğrenci eklemek için <a th:href="@{/ogretmen/ogrenciler}">davet kodunu paylaş</a>.</p>
+    </div>
+</main>
+</body>
+</html>

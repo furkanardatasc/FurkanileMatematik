@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Soru gönder')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="@{/ogrenci}" class="back">← Sorularım</a>
+    <h1>Soru gönder</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="card notice" th:if="${teachers.isEmpty()}">
+        <p>Soru gönderebilmek için önce öğretmenine bağlanmalısın.</p>
+        <a th:href="@{/ogrenci/ogretmenlerim}" class="btn btn-primary">Davet kodunu gir</a>
+    </div>
+
+    <form th:unless="${teachers.isEmpty()}" th:action="@{/ogrenci/soru-gonder}" method="post"
+          enctype="multipart/form-data" class="form card" data-once>
+
+        <label class="photo-drop">
+            <input type="file" name="image" accept="image/*" required data-compress data-preview="preview">
+            <img id="preview" alt="Seçilen fotoğraf" hidden>
+            <span class="photo-hint">📷 <strong>Fotoğraf çek</strong> veya galeriden seç</span>
+        </label>
+
+        <label th:if="${teachers.size() > 1}">Öğretmen
+            <select name="teacherId" required>
+                <option th:each="t : ${teachers}" th:value="${t.id}" th:text="${t.fullName}">Öğretmen</option>
+            </select>
+        </label>
+        <input th:if="${teachers.size() == 1}" type="hidden" name="teacherId" th:value="${teachers[0].id}">
+
+        <label>Konu <span class="muted small">(bilmiyorsan boş bırak)</span>
+            <select name="topicId">
+                <option value="">Emin değilim</option>
+                <option th:each="t : ${topics}" th:value="${t.id}" th:text="${t.name}">Konu</option>
+            </select>
+        </label>
+
+        <label>Not <span class="muted small">(isteğe bağlı)</span>
+            <textarea name="note" rows="3" maxlength="2000"
+                      placeholder="Nerede takıldın? Ör. &quot;İkinci adımı anlamadım&quot;"></textarea>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Gönder</button>
+    </form>
+</main>
+</body>
+</html>

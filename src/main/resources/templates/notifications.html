@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Bildirimler')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <div class="page-head">
+        <h1>Bildirimler</h1>
+        <form th:if="${unreadNotificationCount > 0}" th:action="@{/bildirimler/okundu}" method="post">
+            <button type="submit" class="link-button small">Tümünü okundu yap</button>
+        </form>
+    </div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <!-- Telefon bildirimi ayarı: durumu JavaScript belirler -->
+    <section class="card push-settings" data-push th:attr="data-vapid-key=${vapidPublicKey}">
+        <div class="grow">
+            <strong>📱 Telefon bildirimleri</strong>
+            <p class="small muted push-status" data-push-status>Kontrol ediliyor…</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-push-enable hidden>Aç</button>
+        <button type="button" class="btn" data-push-disable hidden>Kapat</button>
+    </section>
+    <details class="card small push-help">
+        <summary>Telefonda bildirim nasıl açılır?</summary>
+        <p><strong>Android (Chrome):</strong> Bu sayfada "Aç"a bas ve izin ver. İstersen menüden
+            "Ana ekrana ekle" ile uygulama gibi kullan.</p>
+        <p><strong>iPhone (Safari):</strong> Önce alttaki <em>Paylaş</em> düğmesi → <em>Ana Ekrana Ekle</em>.
+            Sonra ana ekrandaki simgeden uygulamayı aç, bu sayfaya gel ve "Aç"a bas. (iOS 16.4 ve sonrası)</p>
+        <p class="muted">Bildirimler internet bağlantısı olan, uygulamanın açık adresinden (https) çalışır.</p>
+    </details>
+
+    <ul class="list card notification-list" th:unless="${notifications.isEmpty()}">
+        <li th:each="n : ${notifications}" th:classappend="${n.unread} ? 'is-unread'">
+            <a class="notification" th:href="@{/bildirimler/{id}(id=${n.id})}">
+                <span class="notification-icon" th:text="${n.type.icon}">📷</span>
+                <span class="grow">
+                    <span class="notification-title" th:text="${n.title}">Yeni soru</span>
+                    <span class="notification-body small muted" th:if="${n.body != null}" th:text="${n.body}">Açıklama</span>
+                    <span class="small muted" th:text="${n.createdAtLabel}">az önce</span>
+                </span>
+            </a>
+        </li>
+    </ul>
+
+    <div class="empty" th:if="${notifications.isEmpty()}">
+        <div class="empty-icon">🔔</div>
+        <p>Henüz bildirimin yok.</p>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Test sonucu')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="@{/ogrenci/tekrar}" class="back">← Tekrar</a>
+    <h1 th:text="${test.title}">Tekrar testi</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section th:if="${test.grading}" class="card center" data-ai-pending>
+        <div class="empty-icon">⏳</div>
+        <p><strong>Cevapların değerlendiriliyor…</strong></p>
+        <p class="muted small">Yapay zeka yazdığın cevapları kontrol ediyor. Bu sayfa kendiliğinden yenilenecek.</p>
+    </section>
+
+    <th:block th:if="${test.finished}">
+        <section class="card result-hero">
+            <div class="result-score"
+                 th:classappend="${test.scorePercent >= 70} ? 'score-good' : (${test.scorePercent >= 40} ? 'score-mid' : 'score-low')">
+                <span th:text="${test.correctCount}">6</span><small th:text="'/' + ${test.totalCount}">/8</small>
+            </div>
+            <p th:if="${test.scorePercent >= 70}">Harika! 👏 Doğru yaptıkların daha seyrek, yanlışların yarın tekrar gelecek.</p>
+            <p th:if="${test.scorePercent >= 40 and test.scorePercent < 70}">Fena değil 💪 Yanlış yaptığın sorular yarın tekrar gelecek.</p>
+            <p th:if="${test.scorePercent < 40}">Bu konular biraz daha çalışma istiyor. Çözümlere dikkatle bak, yarın tekrar deneyelim.</p>
+            <p class="muted small" th:unless="${test.unmarkedItems.isEmpty()}"
+               th:text="${test.unmarkedItems.size()} + ' cevabı yapay zeka değerlendiremedi; aşağıda doğru cevaba bakıp kendin işaretle.'">
+            </p>
+        </section>
+
+        <article th:each="i : ${test.items}" th:id="'madde-' + ${i.id}" class="card result-item"
+                 th:classappend="${i.correct} ? 'is-correct' : (${i.wrong} ? 'is-wrong' : 'is-unmarked')"
+                 th:with="q=${i.reviewItem}">
+            <div class="result-head">
+                <strong th:text="${i.position} + '. soru'">1. soru</strong>
+                <span th:if="${i.correct}" class="badge badge-solved">✓ Doğru</span>
+                <span th:if="${i.wrong}" class="badge badge-wrong">✗ Yanlış</span>
+                <span th:if="${i.result == null}" class="badge">Değerlendirilmedi</span>
+            </div>
+
+            <img th:if="${q.original}" class="qimage" th:src="@{/dosya/soru/{id}(id=${q.question.id})}" alt="Soru fotoğrafı">
+            <div th:unless="${q.original}" class="math pre" th:text="${q.questionText}">Soru</div>
+
+            <dl class="answers">
+                <dt>Senin cevabın</dt>
+                <dd class="math" th:text="${i.givenAnswerLabel}">B şıkkı</dd>
+                <dt>Doğru cevap</dt>
+                <dd class="math" th:text="${q.referenceAnswer != null} ? ${q.referenceAnswer} : 'Öğretmeninin çözümüne bak'">C</dd>
+            </dl>
+            <p class="feedback math" th:if="${i.feedback != null}" th:text="'🤖 ' + ${i.feedback}">Geri bildirim</p>
+
+            <!-- Benzer sorunun çözümü -->
+            <details th:if="${q.solution != null}" th:open="${i.wrong}">
+                <summary>Çözüm</summary>
+                <div class="math pre" th:text="${q.solution}">Çözüm</div>
+            </details>
+
+            <!-- Kendi gönderdiği soru: öğretmeninin cevapları -->
+            <details th:if="${q.original}" th:open="${i.wrong}">
+                <summary>Öğretmeninin çözümü</summary>
+                <th:block th:each="r : ${q.question.replies}">
+                    <div th:if="${r.author.teacher}" class="teacher-solution">
+                        <div class="math pre" th:if="${r.body != null}" th:text="${r.body}">Çözüm</div>
+                        <img th:if="${r.imagePath != null}" class="reply-image" loading="lazy"
+                             th:src="@{/dosya/cevap/{id}(id=${r.id})}" alt="Çözüm fotoğrafı">
+                    </div>
+                </th:block>
+                <p class="small"><a th:href="@{/sorular/{id}(id=${q.question.id})}">Sorunun sayfasına git →</a></p>
+            </details>
+
+            <div th:if="${i.result == null}" class="self-mark">
+                <p class="small">Doğru cevaba bakıp kendin işaretle:</p>
+                <div class="actions">
+                    <form th:action="@{/ogrenci/testler/{id}/maddeler/{item}/isaretle(id=${test.id}, item=${i.id})}" method="post">
+                        <input type="hidden" name="dogru" value="true">
+                        <button type="submit" class="btn btn-success">Doğru yaptım</button>
+                    </form>
+                    <form th:action="@{/ogrenci/testler/{id}/maddeler/{item}/isaretle(id=${test.id}, item=${i.id})}" method="post">
+                        <input type="hidden" name="dogru" value="false">
+                        <button type="submit" class="btn btn-danger">Yanlış yaptım</button>
+                    </form>
+                </div>
+            </div>
+        </article>
+
+        <a th:href="@{/ogrenci/tekrar}" class="btn btn-primary btn-block">Tekrar sayfasına dön</a>
+    </th:block>
+</main>
+</body>
+</html>

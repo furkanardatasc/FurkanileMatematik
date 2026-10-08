@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Yönetim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Öğretmen hesapları</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <h2 class="h3">Onay bekleyenler</h2>
+    <ul class="list card" th:unless="${pending.isEmpty()}">
+        <li th:each="t : ${pending}">
+            <div class="grow">
+                <div th:text="${t.fullName}">Ad</div>
+                <div class="muted small" th:text="${t.email} + ' · ' + ${t.createdAtLabel}">e-posta</div>
+            </div>
+            <form th:action="@{/yonetim/ogretmen/{id}/onayla(id=${t.id})}" method="post" class="inline">
+                <button type="submit" class="btn btn-success">Onayla</button>
+            </form>
+            <form th:action="@{/yonetim/ogretmen/{id}/reddet(id=${t.id})}" method="post" class="inline"
+                  data-confirm="Bu başvuru silinsin mi?">
+                <button type="submit" class="btn btn-danger">Reddet</button>
+            </form>
+        </li>
+    </ul>
+    <p class="muted" th:if="${pending.isEmpty()}">Onay bekleyen öğretmen yok.</p>
+
+    <h2 class="h3">Aktif öğretmenler</h2>
+    <ul class="list card">
+        <li th:each="t : ${active}">
+            <div class="grow">
+                <div>
+                    <span th:text="${t.fullName}">Ad</span>
+                    <span class="badge" th:if="${t.admin}">Yönetici</span>
+                </div>
+                <div class="muted small" th:text="${t.email}">e-posta</div>
+            </div>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

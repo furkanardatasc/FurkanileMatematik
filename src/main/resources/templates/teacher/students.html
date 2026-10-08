@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Öğrencilerim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Öğrencilerim</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="card invite">
+        <p class="muted small">Davet kodun</p>
+        <div class="invite-code" th:text="${inviteCode}">K7M2QX</div>
+        <p class="small">Öğrencin bu linkle kayıt olunca otomatik olarak sana bağlanır:</p>
+        <div class="copy-row">
+            <input type="text" readonly th:value="${joinLink}" id="join-link">
+            <button type="button" class="btn" data-copy="join-link">Kopyala</button>
+        </div>
+        <form th:action="@{/ogretmen/davet-kodu}" method="post"
+              data-confirm="Yeni kod oluşturulursa eski kod çalışmaz. Devam edilsin mi?">
+            <button type="submit" class="link-button small">Yeni kod oluştur</button>
+        </form>
+    </section>
+
+    <ul class="list card" th:unless="${rows.isEmpty()}">
+        <li th:each="row : ${rows}">
+            <span class="avatar" th:text="${#strings.substring(row.student.fullName, 0, 1)}">A</span>
+            <div class="grow">
+                <a class="plain-link" th:href="@{/ogretmen/ogrenciler/{id}(id=${row.student.id})}"
+                   th:text="${row.student.fullName}">Öğrenci</a>
+                <div class="muted small" th:text="${row.student.gradeLabel}">8. sınıf</div>
+            </div>
+            <div class="right small">
+                <span class="badge badge-waiting" th:if="${row.waiting > 0}" th:text="${row.waiting} + ' bekliyor'">1 bekliyor</span>
+                <div class="muted" th:text="${row.total} + ' soru'">5 soru</div>
+            </div>
+        </li>
+    </ul>
+    <p class="muted" th:if="${rows.isEmpty()}">Henüz öğrencin yok. Yukarıdaki linki öğrencilerine gönder.</p>
+</main>
+</body>
+</html>

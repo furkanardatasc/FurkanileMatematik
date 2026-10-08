@@ -1,0 +1,9 @@
+# ALAN_ADI bir alan adıysa (ör. furkanilematematik.com) Caddy https sertifikasını kendisi alır ve yeniler.
+# Alan adı yokken geçici test için .env'de ALAN_ADI=:80 yazılabilir (https olmaz, telefon bildirimleri çalışmaz).
+{$ALAN_ADI} {
+	encode gzip
+	request_body {
+		max_size 15MB
+	}
+	reverse_proxy app:8080
+}

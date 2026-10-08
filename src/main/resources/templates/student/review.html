@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Tekrar')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Tekrar</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="card review-hero">
+        <div class="hero-stats">
+            <div><strong th:text="${overview.due}">3</strong><span>tekrar zamanı gelen</span></div>
+            <div><strong th:text="${overview.open}">7</strong><span>henüz öğrenilmemiş</span></div>
+            <div><strong th:text="${overview.mastered}">2</strong><span>öğrenildi</span></div>
+        </div>
+        <form th:if="${overview.due > 0}" th:action="@{/ogrenci/tekrar/test}" method="post" data-once>
+            <button type="submit" class="btn btn-primary btn-block" data-busy-text="Hazırlanıyor…"
+                    th:text="'Tekrar testine başla (' + ${overview.due > 20 ? 20 : overview.due} + ' soru)'">
+                Tekrar testine başla</button>
+        </form>
+        <p class="muted small center" th:if="${overview.due == 0 and overview.total > 0}">
+            Şu an tekrar zamanı gelen soru yok 🎉 Doğru yaptığın sorular 1, 3, 7, 14 ve 30 gün sonra tekrar gelir.
+        </p>
+        <p class="muted small center" th:if="${overview.total == 0}">
+            Henüz tekrar edecek sorun yok. Takıldığın soruları gönderdikçe burada birikecek.
+        </p>
+    </section>
+
+    <section id="oneri" class="card advice-card" th:if="${aiEnabled and overview.total > 0}">
+        <div class="advice-head">
+            <strong>🤖 Yapay zeka önerisi</strong>
+            <span class="muted small" th:if="${advice != null}" th:text="${advice.createdAtLabel}">dün</span>
+        </div>
+        <div class="math pre" th:if="${advice != null}" th:text="${advice.body}">Öneri</div>
+        <p class="muted small" th:if="${advice == null}">
+            Yapay zeka hangi konularda zorlandığına bakıp sana ne çalışman gerektiğini söylesin.</p>
+        <form th:action="@{/ogrenci/tekrar/oneri}" method="post" data-once>
+            <button type="submit" class="btn" data-busy-text="Hazırlanıyor… (birkaç saniye)"
+                    th:text="${advice == null} ? 'Bana öneri ver' : 'Öneriyi yenile'">Bana öneri ver</button>
+        </form>
+    </section>
+
+    <th:block th:unless="${overview.topics.isEmpty()}">
+        <h2 class="h3">Konular</h2>
+        <p class="muted small">En çok zorlandığın konu en üstte.</p>
+        <div th:replace="~{fragments/layout :: topicStats(${overview}, true)}"></div>
+    </th:block>
+
+    <th:block th:unless="${overview.recentTests.isEmpty()}">
+        <h2 class="h3">Son testlerin</h2>
+        <ul class="list card">
+            <li th:each="t : ${overview.recentTests}">
+                <div class="grow">
+                    <a class="plain-link" th:href="@{/ogrenci/testler/{id}(id=${t.id})}" th:text="${t.title}">Tekrar testi</a>
+                    <div class="muted small" th:text="${t.createdAtLabel} + ' · ' + ${t.totalCount} + ' soru'">dün · 8 soru</div>
+                </div>
+                <span th:if="${t.finished}" class="score"
+                      th:classappend="${t.scorePercent >= 70} ? 'score-good' : (${t.scorePercent >= 40} ? 'score-mid' : 'score-low')"
+                      th:text="${t.correctCount} + '/' + ${t.totalCount}">6/8</span>
+                <span th:if="${t.inProgress}" class="badge badge-waiting">Devam et</span>
+                <span th:if="${t.grading}" class="badge">Değerlendiriliyor</span>
+            </li>
+        </ul>
+    </th:block>
+</main>
+</body>
+</html>

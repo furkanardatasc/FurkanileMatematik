@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Öğretmenlerim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Öğretmenlerim</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <ul class="list card" th:unless="${teachers.isEmpty()}">
+        <li th:each="t : ${teachers}">
+            <span class="avatar" th:text="${#strings.substring(t.fullName, 0, 1)}">A</span>
+            <span th:text="${t.fullName}">Öğretmen</span>
+        </li>
+    </ul>
+    <p class="muted" th:if="${teachers.isEmpty()}">Henüz bir öğretmene bağlı değilsin.</p>
+
+    <form th:action="@{/ogrenci/ogretmenlerim}" method="post" class="form card">
+        <h2 class="h3">Yeni öğretmen ekle</h2>
+        <label>Davet kodu
+            <input type="text" name="code" required maxlength="12" autocapitalize="characters"
+                   autocomplete="off" placeholder="ör. K7M2QX" class="code-input">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Ekle</button>
+    </form>
+</main>
+</body>
+</html>

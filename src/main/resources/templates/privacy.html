@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Aydınlatma metni')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow legal">
+    <!--
+        TASLAKTIR. Yayına almadan önce [köşeli parantez] içindeki bilgileri doldurun ve metni bir hukukçuya
+        kontrol ettirin. 18 yaşından küçük kullanıcılar için veli onayı ve yurt dışına aktarım (Google Gemini)
+        konularına özellikle dikkat edin.
+    -->
+    <h1>Kişisel Verilerin Korunması Aydınlatma Metni</h1>
+    <p class="muted small">Son güncelleme: [tarih]</p>
+
+    <h2 class="h3">1. Veri sorumlusu</h2>
+    <p>FurkanileMatematik ("Uygulama") kapsamında kişisel verileriniz, 6698 sayılı Kişisel Verilerin Korunması Kanunu
+        ("KVKK") uyarınca veri sorumlusu sıfatıyla <strong>[ad soyad / unvan]</strong> tarafından işlenmektedir.
+        İletişim: <strong>[e-posta adresi]</strong>.</p>
+
+    <h2 class="h3">2. İşlenen kişisel veriler</h2>
+    <ul>
+        <li><strong>Kimlik ve iletişim:</strong> ad soyad, e-posta adresi.</li>
+        <li><strong>Eğitim bilgisi:</strong> sınıf seviyesi, bağlı olunan öğretmen.</li>
+        <li><strong>Ders içeriği:</strong> gönderilen soru fotoğrafları, notlar, mesajlar, çözümler, test cevapları ve
+            sonuçları, tekrar istatistikleri.</li>
+        <li><strong>Ders programı:</strong> haftalık ders günü ve saatleri.</li>
+        <li><strong>Teknik veriler:</strong> oturum bilgileri, bildirim izni verilen cihazların bildirim adresi.</li>
+    </ul>
+
+    <h2 class="h3">3. İşleme amaçları ve hukuki sebepler</h2>
+    <p>Verileriniz; özel ders hizmetinin yürütülmesi, öğrencinin gönderdiği soruların öğretmen tarafından çözülmesi,
+        tekrar ve test çalışmalarının hazırlanması, ders programının düzenlenmesi ve bildirim gönderilmesi amaçlarıyla,
+        KVKK m.5/2-c (sözleşmenin ifası) ve m.5/2-f (meşru menfaat) hukuki sebeplerine, gerekli hâllerde
+        açık rızanıza dayanılarak işlenir.</p>
+
+    <h2 class="h3">4. Yapay zeka ve yurt dışına aktarım</h2>
+    <p>Gönderilen soru fotoğrafları, soruyu metne çevirmek, benzer sorular üretmek ve açık uçlu cevapları
+        değerlendirmek için <strong>Google LLC'nin Gemini</strong> hizmetine iletilir. Bu hizmetin sunucuları yurt
+        dışında bulunabilir. Bu aktarım KVKK m.9 kapsamında [dayanak: açık rıza / standart sözleşme vb.] ile yapılır.
+        Soru fotoğraflarına ad soyad gibi kişisel bilgi yazılmaması önerilir.</p>
+
+    <h2 class="h3">5. Aktarılan kişiler</h2>
+    <p>Verileriniz yalnızca bağlı olduğunuz öğretmen(ler) ile ve yukarıdaki yapay zeka hizmeti, barındırma
+        (sunucu) hizmeti ile bildirim servisleri (Google, Apple, Mozilla) gibi hizmetin sunulması için zorunlu
+        tedarikçilerle paylaşılır. Diğer öğrenciler verilerinizi göremez.</p>
+
+    <h2 class="h3">6. Saklama süresi</h2>
+    <p>Verileriniz hesabınız açık kaldığı sürece saklanır; hesabın kapatılmasını talep etmeniz hâlinde
+        [süre] içinde silinir veya anonim hâle getirilir.</p>
+
+    <h2 class="h3">7. 18 yaşından küçük kullanıcılar</h2>
+    <p>18 yaşından küçük öğrencilerin uygulamayı velisinin bilgisi ve onayıyla kullanması gerekir.</p>
+
+    <h2 class="h3">8. Haklarınız</h2>
+    <p>KVKK m.11 uyarınca verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya
+        silinmesini isteme, itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı
+        <strong>[e-posta adresi]</strong> adresine iletebilirsiniz.</p>
+
+    <p class="small"><a th:href="@{/kayit}">← Kayıt sayfasına dön</a></p>
+</main>
+</body>
+</html>

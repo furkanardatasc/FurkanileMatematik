@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Giriş')}"></head>
+<body class="auth-page">
+<main class="auth">
+    <div class="auth-brand">
+        <span class="brand-mark big">π</span>
+        <h1>FurkanileMatematik</h1>
+        <p class="muted">Takıldığın soruyu gönder, çözümü burada gör.</p>
+    </div>
+
+    <div class="card">
+        <div th:replace="~{fragments/layout :: flash}"></div>
+        <div class="alert alert-error" th:if="${param.hata != null}">E-posta veya şifre hatalı.</div>
+        <div class="alert alert-ok" th:if="${param.cikis != null}">Çıkış yaptın.</div>
+
+        <form th:action="@{/giris}" method="post" class="form">
+            <label>E-posta
+                <input type="email" name="username" th:value="${email}" autocomplete="email" required autofocus>
+            </label>
+            <label>Şifre
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="beni-hatirla" checked> Beni hatırla
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Giriş yap</button>
+        </form>
+    </div>
+
+    <p class="center">Hesabın yok mu? <a th:href="@{/kayit}">Kayıt ol</a></p>
+    <p class="center small"><a th:href="@{/gizlilik}" class="muted">Aydınlatma metni</a></p>
+</main>
+</body>
+</html>

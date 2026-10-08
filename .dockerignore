@@ -1,0 +1,7 @@
+target
+uploads
+yedekler
+.idea
+.git
+.env
+*.iml

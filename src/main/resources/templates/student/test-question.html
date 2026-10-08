@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Test')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <div class="test-head">
+        <a th:href="@{/ogrenci/tekrar}" class="back" style="margin:0">← Tekrar</a>
+        <span class="small muted" th:text="${test.title}">Tekrar testi</span>
+        <strong th:text="${item.position} + ' / ' + ${test.totalCount}">3 / 8</strong>
+    </div>
+    <div class="progress test-progress">
+        <div class="progress-bar" th:style="'width:' + ${100 * item.position / test.totalCount} + '%'"></div>
+    </div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <article class="card test-card">
+        <th:block th:if="${q.original}">
+            <p class="small muted" style="margin-top:0">📷 Daha önce takıldığın soru</p>
+            <img class="qimage" th:src="@{/dosya/soru/{id}(id=${q.question.id})}" alt="Soru fotoğrafı">
+        </th:block>
+        <div th:unless="${q.original}" class="math pre test-body" th:text="${q.questionText}">Soru metni</div>
+    </article>
+
+    <form th:action="@{/ogrenci/testler/{id}/{p}(id=${test.id}, p=${item.position})}" method="post" class="form card">
+        <div th:if="${q.multipleChoice}" class="choices" role="radiogroup" aria-label="Şıklar">
+            <label th:each="l : ${q.choiceLetters}" class="choice">
+                <input type="radio" name="secim" th:value="${l}" th:checked="${item.givenChoice == l}">
+                <span th:text="${l}">A</span>
+            </label>
+        </div>
+        <label th:unless="${q.multipleChoice}">Cevabın
+            <input type="text" name="cevap" th:value="${item.givenText}" maxlength="1000" autocomplete="off"
+                   placeholder="Ör. 4  ·  x = 3  ·  1/2">
+        </label>
+        <p class="small muted" style="margin:0">Doğru mu yanlış mı test bitince göreceksin.</p>
+        <div class="test-actions">
+            <button type="submit" class="btn btn-primary"
+                    th:text="${item.position == test.totalCount} ? 'Kaydet ve bitir' : 'Kaydet ve devam'">Kaydet ve devam</button>
+            <button type="submit" name="bos" value="1" class="btn">Boş bırak</button>
+        </div>
+    </form>
+
+    <nav class="test-dots" aria-label="Sorular">
+        <a th:each="i : ${test.items}" th:href="@{/ogrenci/testler/{id}/{p}(id=${test.id}, p=${i.position})}"
+           th:classappend="${(i.answered ? 'done ' : '') + (i.position == item.position ? 'current' : '')}"
+           th:text="${i.position}">1</a>
+    </nav>
+    <p class="center small"><a th:href="@{/ogrenci/testler/{id}/bitir(id=${test.id})}">Testi bitir →</a></p>
+</main>
+</body>
+</html>

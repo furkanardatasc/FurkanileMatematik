@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Onay bekleniyor')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <div class="card center">
+        <div class="empty-icon">⏳</div>
+        <h1 class="h2">Hesabın onay bekliyor</h1>
+        <p class="muted">Yönetici öğretmen hesabını onayladığında öğrencilerini ekleyip soru almaya başlayabilirsin.</p>
+        <a th:href="@{/}" class="btn btn-primary">Tekrar kontrol et</a>
+    </div>
+</main>
+</body>
+</html>

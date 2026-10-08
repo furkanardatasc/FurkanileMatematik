@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Soru')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="${isTeacher} ? @{/ogretmen} : @{/ogrenci}" class="back">← Geri</a>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="card">
+        <div class="qmeta">
+            <span class="badge" th:classappend="'badge-' + ${q.status.cssClass}" th:text="${q.status.label}">Bekliyor</span>
+            <span class="muted small" th:text="${q.createdAtLabel}">tarih</span>
+        </div>
+        <h1 class="h2" th:text="${isTeacher} ? ${q.student.fullName} : ${q.teacher.fullName}">Ad</h1>
+        <p class="muted small">
+            <span th:if="${isTeacher}" th:text="${q.student.gradeLabel} + ' · '">8. sınıf · </span>
+            <span th:text="${q.topic != null} ? ${q.topic.name} : 'Konu belirtilmedi'">Konu</span>
+        </p>
+
+        <a th:href="@{/dosya/soru/{id}(id=${q.id})}" target="_blank" rel="noopener">
+            <img class="qimage" th:src="@{/dosya/soru/{id}(id=${q.id})}" alt="Soru fotoğrafı">
+        </a>
+        <p class="note" th:if="${q.note != null}" th:text="${q.note}">Not</p>
+
+        <form th:if="${isTeacher}" th:action="@{/sorular/{id}/konu(id=${q.id})}" method="post" class="inline-form">
+            <label class="small">Konu
+                <select name="topicId" data-autosubmit>
+                    <option value="">Belirtilmedi</option>
+                    <option th:each="t : ${topics}" th:value="${t.id}" th:text="${t.name}"
+                            th:selected="${q.topic != null and q.topic.id == t.id}">Konu</option>
+                </select>
+            </label>
+        </form>
+
+        <div class="solved-box" th:if="${q.status.name() == 'SOLVED'}">
+            <span>✓ Çözüldü
+                <span class="muted small" th:if="${q.solvedBy != null}"
+                      th:text="'· ' + ${q.solvedBy.fullName} + ' işaretledi, ' + ${q.solvedAtLabel}"></span>
+            </span>
+            <form th:action="@{/sorular/{id}/tekrar-ac(id=${q.id})}" method="post">
+                <button type="submit" class="link-button small">Tekrar aç</button>
+            </form>
+        </div>
+        <form th:unless="${q.status.name() == 'SOLVED'}" th:action="@{/sorular/{id}/cozuldu(id=${q.id})}" method="post">
+            <button type="submit" class="btn btn-success btn-block">✓ Çözüldü olarak işaretle</button>
+        </form>
+    </section>
+
+    <!-- Öğrenci: bu soruyu ve benzerlerini test olarak çöz -->
+    <form th:unless="${isTeacher}" th:action="@{/ogrenci/sorular/{id}/test(id=${q.id})}" method="post"
+          class="card question-test" data-once>
+        <div class="grow">
+            <strong>📝 Bu soruya özel test</strong>
+            <p class="muted small" th:text="${q.approvedGeneratedQuestions.isEmpty()}
+                ? 'Bu soruyu kendin tekrar çöz.'
+                : 'Bu soru ve ' + ${q.approvedGeneratedQuestions.size()} + ' benzer soru. Sonuçlar en sonda.'">
+                Bu soru ve benzerleri</p>
+        </div>
+        <button type="submit" class="btn btn-primary" data-busy-text="Hazırlanıyor…">Başla</button>
+    </form>
+
+    <!-- Öğretmen: tekrar testinde kullanılan cevap anahtarı -->
+    <form th:if="${isTeacher}" id="cevap-anahtari" th:action="@{/sorular/{id}/cevap-anahtari(id=${q.id})}"
+          method="post" class="card answer-key">
+        <p class="small" style="margin-top:0"><strong>Cevap anahtarı</strong>
+            <span class="muted">· öğrencinin tekrar testinde kullanılır</span></p>
+        <p class="small muted" th:unless="${q.hasAnswerKey()}">
+            Henüz yok. Yapay zeka soruyu incelediğinde kendisi doldurur; istersen sen de girebilirsin.</p>
+        <div class="row-form">
+            <label class="small">Şık sayısı
+                <select th:replace="~{fragments/layout :: choiceCountSelect(${q.choiceCount})}"></select>
+            </label>
+            <label class="small">Doğru şık
+                <select th:replace="~{fragments/layout :: answerChoiceSelect(${q.answerChoice})}"></select>
+            </label>
+        </div>
+        <label class="small">Kısa cevap <span class="muted">(şıksız sorularda yapay zeka bununla karşılaştırır)</span>
+            <input type="text" name="answerText" th:value="${q.answerText}" maxlength="500" placeholder="Ör. 4 ya da x = 3">
+        </label>
+        <button type="submit" class="btn">Kaydet</button>
+    </form>
+
+    <!-- Sadece öğretmen: yapay zekanın okuduğu soru, önerdiği çözüm ve onay bekleyen benzer sorular -->
+    <section th:if="${isTeacher}" id="yapay-zeka" class="card ai-card">
+        <h2 class="h3">🤖 Yapay zeka</h2>
+
+        <p th:unless="${aiEnabled}" class="muted small">
+            Yapay zeka ayarlanmamış. GEMINI_API_KEY ortam değişkenini ekleyip uygulamayı yeniden başlat.
+        </p>
+
+        <th:block th:if="${aiEnabled}">
+            <p th:if="${q.aiPending}" class="muted" data-ai-pending>
+                ⏳ Yapay zeka soruyu inceliyor… Bu sayfa kendiliğinden yenilenecek.
+            </p>
+            <div th:if="${q.aiFailed}" class="alert alert-error" th:text="${q.aiError}">Hata</div>
+            <div th:if="${q.aiUnreadable}" class="alert alert-error">
+                Fotoğraf okunamadı ya da bir matematik sorusu değil.
+            </div>
+
+            <th:block th:if="${q.aiDone}">
+                <p class="small muted ai-label">Okunan soru</p>
+                <div class="math pre ai-text" th:text="${q.aiTranscription}">Soru metni</div>
+
+                <details th:if="${q.aiSolution != null}" class="ai-solution">
+                    <summary>Yapay zekanın çözümü <span class="muted small">(öğrenci görmez)</span></summary>
+                    <div class="math pre" th:text="${q.aiSolution}">Çözüm</div>
+                </details>
+
+                <h3 class="h3" th:unless="${q.pendingGeneratedQuestions.isEmpty()}">Onay bekleyen benzer sorular</h3>
+                <p class="muted small" th:unless="${q.pendingGeneratedQuestions.isEmpty()}">
+                    Onayladıkların öğrencinin “Pratik” bölümüne düşer. Gerekirse önce düzenle.
+                </p>
+                <th:block th:each="g : ${q.pendingGeneratedQuestions}">
+                    <form th:replace="~{fragments/layout :: generatedForm(${g}, 'soru')}"></form>
+                </th:block>
+            </th:block>
+
+            <form th:unless="${q.aiPending}" th:action="@{/sorular/{id}/yapay-zeka(id=${q.id})}" method="post"
+                  data-once class="ai-action">
+                <button type="submit" class="btn" data-busy-text="Başlatılıyor…"
+                        th:text="${q.aiStatus == null} ? '🤖 Soruyu yapay zekaya incelet' : '↻ Yeni benzer sorular üret'">
+                    🤖 Soruyu yapay zekaya incelet
+                </button>
+            </form>
+        </th:block>
+    </section>
+
+    <h2 class="h3">Çözüm ve mesajlar</h2>
+    <div class="thread">
+        <p class="muted" th:if="${q.replies.isEmpty()}"
+           th:text="${isTeacher} ? 'Henüz cevap yazmadın.' : 'Henüz cevap yok. Öğretmenin çözümü buraya ekleyecek.'">
+        </p>
+        <article th:each="r : ${q.replies}" class="reply"
+                 th:classappend="${r.author.teacher} ? 'reply-teacher' : 'reply-student'">
+            <header class="reply-head">
+                <strong th:text="${r.author.fullName}">Ad</strong>
+                <span class="muted small" th:text="${r.createdAtLabel}">az önce</span>
+            </header>
+            <div class="reply-body math" th:if="${r.body != null}" th:text="${r.body}">Mesaj</div>
+            <a th:if="${r.imagePath != null}" th:href="@{/dosya/cevap/{id}(id=${r.id})}" target="_blank" rel="noopener">
+                <img class="reply-image" th:src="@{/dosya/cevap/{id}(id=${r.id})}" alt="Çözüm fotoğrafı" loading="lazy">
+            </a>
+        </article>
+        <span id="son"></span>
+    </div>
+
+    <!-- Öğretmenin onayladığı benzer sorular: öğrenci kendini dener -->
+    <section th:unless="${q.approvedGeneratedQuestions.isEmpty()}" class="practice">
+        <h2 class="h3">✏️ Pratik: benzer sorular</h2>
+        <p class="muted small" th:unless="${isTeacher}">Önce kendin çöz, sonra cevaba bak.</p>
+        <article th:each="g, it : ${q.approvedGeneratedQuestions}" class="card practice-card">
+            <div class="small muted" th:text="${it.count} + '. soru'">1. soru</div>
+            <div class="math pre" th:text="${g.body}">Soru</div>
+            <details>
+                <summary>Cevabı göster</summary>
+                <p class="math"><strong>Cevap:</strong> <span th:text="${g.answer}">B</span></p>
+                <div class="math pre small" th:if="${g.solution != null}" th:text="${g.solution}">Çözüm</div>
+            </details>
+        </article>
+    </section>
+
+    <form th:action="@{/sorular/{id}/cevap(id=${q.id})}" method="post" enctype="multipart/form-data"
+          class="form card" data-once>
+        <h2 class="h3" th:text="${isTeacher} ? 'Çözümü gönder' : 'Mesaj yaz'">Mesaj yaz</h2>
+        <textarea name="body" rows="4" maxlength="5000"
+                  th:placeholder="${isTeacher} ? 'Açıklama yaz. Formül için $x^2$ gibi yazabilirsin.' : 'Anlamadığın bir yer varsa yaz…'"></textarea>
+        <label class="file-inline">
+            <input type="file" name="image" accept="image/*" data-compress data-preview="reply-preview">
+            <span>📷 Fotoğraf ekle</span>
+        </label>
+        <img id="reply-preview" class="preview-small" alt="Eklenen fotoğraf" hidden>
+        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Gönder</button>
+    </form>
+</main>
+</body>
+</html>

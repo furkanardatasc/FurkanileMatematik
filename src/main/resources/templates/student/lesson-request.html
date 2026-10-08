@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Ders talebi')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="@{/ogrenci/takvim(ogretmen=${teacher.id})}" class="back">← Takvim</a>
+    <h1>Haftalık ders talebi</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <form th:action="@{/ogrenci/takvim/talep}" method="post" class="form card" data-once>
+        <input type="hidden" name="teacherId" th:value="${teacher.id}">
+        <input type="hidden" name="gun" th:value="${slot.dayOfWeek}">
+        <input type="hidden" name="saat" th:value="${slot.startLabel}">
+
+        <div class="lesson-summary">
+            <div class="lesson-when" th:text="'Her ' + ${slot.dayLabel}">Her Salı</div>
+            <div class="lesson-time" th:text="${slot.timeLabel}">17:00–18:00</div>
+            <div class="muted" th:text="${teacher.fullName}">Öğretmen</div>
+        </div>
+
+        <label>Not <span class="muted small">(isteğe bağlı)</span>
+            <textarea name="note" rows="3" maxlength="500"
+                      placeholder="Ör. &quot;LGS'ye kadar haftada bir ders istiyorum&quot;"></textarea>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Talep gönder</button>
+    </form>
+</main>
+</body>
+</html>

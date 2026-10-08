@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Takvim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Özel ders takvimi</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <form th:action="@{/ogretmen/takvim/ayarlar}" method="post" class="form card">
+        <label class="switch">
+            <input type="checkbox" name="givesLessons" value="true" th:checked="${teacher.givesLessons}">
+            <span class="switch-track"></span>
+            <span>Özel ders veriyorum</span>
+        </label>
+        <p class="muted small" style="margin:0">Kapalıyken öğrencilerin takvim bölümünü hiç görmez.</p>
+        <label>Bir ders kaç dakika?
+            <input type="number" name="lessonMinutes" min="15" max="240" step="5" th:value="${teacher.lessonMinutes}" required>
+        </label>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+    </form>
+
+    <th:block th:if="${teacher.givesLessons}">
+
+        <!-- Öğrencilerin haftalık ders talepleri -->
+        <th:block th:unless="${requests.isEmpty()}">
+            <h2 class="h3">Haftalık ders talepleri</h2>
+            <ul class="list card">
+                <li th:each="l : ${requests}" class="wrap">
+                    <div class="grow">
+                        <strong th:text="${l.student.fullName}">Öğrenci</strong>
+                        <div class="small" th:text="${l.scheduleLabel}">Her Salı 17:00–18:00</div>
+                        <div class="muted small" th:if="${l.note != null}" th:text="'“' + ${l.note} + '”'">Not</div>
+                    </div>
+                    <div class="actions">
+                        <form th:action="@{/ogretmen/dersler/{id}/onayla(id=${l.id})}" method="post" class="inline">
+                            <button type="submit" class="btn btn-success">Onayla</button>
+                        </form>
+                        <form th:action="@{/ogretmen/dersler/{id}/reddet(id=${l.id})}" method="post" class="inline">
+                            <button type="submit" class="btn btn-danger">Reddet</button>
+                        </form>
+                    </div>
+                </li>
+            </ul>
+        </th:block>
+
+        <!-- Önümüzdeki haftalardaki dersler; sadece o haftayı iptal et / taşı -->
+        <h2 class="h3" id="yaklasan">Yaklaşan dersler</h2>
+        <div class="card occurrences" th:unless="${upcoming.isEmpty()}">
+            <div th:each="o : ${upcoming}" class="occurrence" th:classappend="${o.cancelled} ? 'is-cancelled'">
+                <div class="occ-main">
+                    <div class="grow">
+                        <strong th:text="${o.student.fullName}">Öğrenci</strong>
+                        <div class="small occ-time" th:text="${o.dayLabel} + ' · ' + ${o.timeLabel}">Salı 17:00–18:00</div>
+                        <div class="small text-danger" th:if="${o.cancelled}">Bu hafta iptal</div>
+                        <div class="small text-warning" th:if="${o.moved}" th:text="'Taşındı · normalde ' + ${o.plannedLabel}">Taşındı</div>
+                    </div>
+                    <form th:if="${o.changed}" th:action="@{/ogretmen/dersler/{id}/hafta/geri-al(id=${o.lesson.id})}"
+                          method="post" class="inline">
+                        <input type="hidden" name="date" th:value="${o.dateKey}">
+                        <button type="submit" class="link-button small">Geri al</button>
+                    </form>
+                </div>
+                <details th:unless="${o.changed}" class="occ-edit">
+                    <summary class="small">Bu haftayı değiştir</summary>
+                    <div class="occ-forms">
+                        <form th:action="@{/ogretmen/dersler/{id}/hafta/iptal(id=${o.lesson.id})}" method="post"
+                              data-confirm="Sadece bu haftanın dersi iptal edilsin mi?">
+                            <input type="hidden" name="date" th:value="${o.dateKey}">
+                            <button type="submit" class="btn btn-danger btn-block">Bu hafta iptal</button>
+                        </form>
+                        <form th:action="@{/ogretmen/dersler/{id}/hafta/tasi(id=${o.lesson.id})}" method="post" class="row-form">
+                            <input type="hidden" name="date" th:value="${o.dateKey}">
+                            <input type="date" name="newDate" th:value="${o.dateKey}" required aria-label="Yeni gün">
+                            <input type="time" name="newStart" th:value="${#temporals.format(o.lesson.startTime, 'HH:mm')}"
+                                   required aria-label="Yeni saat">
+                            <button type="submit" class="btn">Taşı</button>
+                        </form>
+                    </div>
+                </details>
+            </div>
+        </div>
+        <p class="muted" th:if="${upcoming.isEmpty()}">Önümüzdeki haftalarda ders yok.</p>
+
+        <!-- Haftalık sabit program -->
+        <h2 class="h3">Haftalık ders programı</h2>
+        <div class="card">
+            <ul class="list plain" th:unless="${activeLessons.isEmpty()}">
+                <li th:each="l : ${activeLessons}">
+                    <span class="avatar" th:text="${#strings.substring(l.student.fullName, 0, 1)}">A</span>
+                    <div class="grow">
+                        <div th:text="${l.student.fullName}">Öğrenci</div>
+                        <div class="muted small" th:text="${l.scheduleLabel}">Her Salı 17:00–18:00</div>
+                    </div>
+                    <form th:action="@{/ogretmen/dersler/{id}/bitir(id=${l.id})}" method="post" class="inline"
+                          data-confirm="Bu haftalık ders tamamen bitirilsin mi? (Sadece bir haftayı iptal etmek için yukarıdaki 'Bu haftayı değiştir'i kullan.)">
+                        <button type="submit" class="link-button small">Bitir</button>
+                    </form>
+                </li>
+            </ul>
+            <p class="muted small" th:if="${activeLessons.isEmpty()}">Henüz haftalık dersin yok.</p>
+
+            <form th:if="${!students.isEmpty()}" th:action="@{/ogretmen/dersler/ata}" method="post" class="form assign-form">
+                <p class="small" style="margin:0"><strong>Öğrenciye ders saati ata</strong>
+                    <span class="muted">(ör. WhatsApp'tan anlaştıysanız)</span></p>
+                <select name="studentId" required aria-label="Öğrenci">
+                    <option th:each="s : ${students}" th:value="${s.id}" th:text="${s.fullName}">Öğrenci</option>
+                </select>
+                <div class="row-form" style="margin-top:0">
+                    <select name="dayOfWeek" aria-label="Gün">
+                        <option th:each="d : ${days}" th:value="${d.key}" th:text="${d.value}">Pazartesi</option>
+                    </select>
+                    <input type="time" name="start" value="17:00" required aria-label="Saat">
+                    <button type="submit" class="btn btn-primary">Ata</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Öğrencilerin talep edebileceği saatler -->
+        <h2 class="h3" id="musaitlik">Müsait saatlerim</h2>
+        <div class="card">
+            <p class="muted small" style="margin-top:0">Öğrenciler bu saatlerden haftalık ders isteyebilir.</p>
+            <ul class="list plain" th:unless="${rules.isEmpty()}">
+                <li th:each="r : ${rules}">
+                    <span class="day-name" th:text="${r.dayLabel}">Salı</span>
+                    <span class="grow" th:text="${r.timeLabel}">17:00–20:00</span>
+                    <form th:action="@{/ogretmen/takvim/haftalik/{id}/sil(id=${r.id})}" method="post" class="inline">
+                        <button type="submit" class="link-button small">Sil</button>
+                    </form>
+                </li>
+            </ul>
+            <form th:action="@{/ogretmen/takvim/haftalik}" method="post" class="row-form">
+                <select name="dayOfWeek" aria-label="Gün">
+                    <option th:each="d : ${days}" th:value="${d.key}" th:text="${d.value}">Pazartesi</option>
+                </select>
+                <input type="time" name="start" value="17:00" required aria-label="Başlangıç">
+                <input type="time" name="end" value="20:00" required aria-label="Bitiş">
+                <button type="submit" class="btn">Ekle</button>
+            </form>
+
+            <div class="free-preview" th:unless="${preview.isEmpty()}">
+                <p class="small muted">Öğrencilerin gördüğü boş saatler:</p>
+                <div th:each="d : ${preview}" class="slot-day">
+                    <div class="slot-day-label" th:text="${d.label}">Salı</div>
+                    <div class="slots">
+                        <span th:each="s : ${d.slots}" class="slot slot-static" th:text="${s.startLabel}">17:00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </th:block>
+</main>
+</body>
+</html>

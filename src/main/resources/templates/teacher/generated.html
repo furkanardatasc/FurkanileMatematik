@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Benzer sorular')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Onay bekleyen benzer sorular</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <p class="muted small">
+        Yapay zeka öğrencilerinin gönderdiği sorulara benzer sorular üretti. Onayladıkların öğrencinin
+        “Pratik” bölümüne düşer. Yanlış ya da kötü olanları sil, küçük hataları düzenleyip onayla.
+    </p>
+
+    <div th:each="g : ${items}" class="card">
+        <div class="gen-source">
+            <a th:href="@{/sorular/{id}(id=${g.sourceQuestion.id})}">
+                <img class="qthumb small-thumb" th:src="@{/dosya/soru/{id}(id=${g.sourceQuestion.id})}" alt="Asıl soru">
+            </a>
+            <div class="grow">
+                <strong th:text="${g.sourceQuestion.student.fullName}">Öğrenci</strong>
+                <div class="muted small" th:text="${g.topic != null} ? ${g.topic.name} : 'Konu belirtilmedi'">Konu</div>
+                <a class="small" th:href="@{/sorular/{id}(id=${g.sourceQuestion.id})}">Asıl soruya git →</a>
+            </div>
+        </div>
+        <form th:replace="~{fragments/layout :: generatedForm(${g}, '')}"></form>
+    </div>
+
+    <div class="empty" th:if="${items.isEmpty()}">
+        <div class="empty-icon">✅</div>
+        <p>Onay bekleyen soru yok.</p>
+        <p class="small">Öğrencilerin soru gönderdikçe yapay zeka benzer sorular hazırlayıp buraya getirecek.</p>
+    </div>
+</main>
+</body>
+</html>

@@ -7,10 +7,3 @@
 	}
 	reverse_proxy app:8080
 }
-
-# Görüntülü ders sunucusu (Jitsi). VIDEO_ALAN_ADI boşsa docker-compose kullanılmayan yerel bir ad verir.
-# DuckDNS'te alt alan adı kendiliğinden çalışır: meet.furkanilematematik.duckdns.org
-{$VIDEO_ALAN_ADI} {
-	encode gzip
-	reverse_proxy jitsi-web:80
-}

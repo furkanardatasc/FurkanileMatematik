@@ -8,10 +8,14 @@ import com.furkanilematematik.domain.User;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 /** Bir öğretmen–öğrenci çifti için yapılan dersler, ödemeler ve bakiye. */
 public class LessonAccount {
+
+    private static final DateTimeFormatter LAST_PAID = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("tr-TR"));
 
     private final User teacher;
     private final User student;
@@ -31,8 +35,9 @@ public class LessonAccount {
         return sessions.stream().map(LessonSession::getChargedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** Sadece onaylanmış ödemeler bakiyeye işlenir. */
     public BigDecimal getPaid() {
-        return payments.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return payments.stream().filter(Payment::isConfirmed).map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Pozitifse ödenmesi gereken tutar, negatifse fazla ödeme (alacak). */
@@ -101,7 +106,32 @@ public class LessonAccount {
         return sessions;
     }
 
+    /** Onaylanmış ve reddedilmiş ödemeler (geçmiş). */
     public List<Payment> getPayments() {
-        return payments;
+        return payments.stream().filter(p -> !p.isPending()).toList();
+    }
+
+    /** Velinin bildirdiği, öğretmen onayı bekleyen ödemeler. */
+    public List<Payment> getPendingPayments() {
+        return payments.stream().filter(Payment::isPending).toList();
+    }
+
+    public BigDecimal getPendingTotal() {
+        return getPendingPayments().stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public String getPendingTotalLabel() {
+        return Money.format(getPendingTotal());
+    }
+
+    /** Bekleyen bildirimler onaylanınca da borç kalıyor mu (hatırlatma için). */
+    public boolean isInDebtAfterPending() {
+        return getBalance().subtract(getPendingTotal()).signum() > 0;
+    }
+
+    /** En son onaylanan ödemenin tarihi. */
+    public String getLastPaidLabel() {
+        return payments.stream().filter(Payment::isConfirmed).map(Payment::getPaidOn)
+                .max(LocalDate::compareTo).map(d -> d.format(LAST_PAID)).orElse(null);
     }
 }

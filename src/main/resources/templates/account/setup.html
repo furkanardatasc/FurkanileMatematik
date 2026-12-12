@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Hoş geldin')}"></head>
+<body class="auth-page">
+<main class="auth">
+    <div class="auth-brand">
+        <span class="brand-mark big">π</span>
+        <h1 th:text="'Hoş geldin, ' + ${me.fullName}">Hoş geldin</h1>
+        <p class="muted">Sana verilen geçici şifre yerine kendi şifreni belirle.</p>
+    </div>
+
+    <div class="card">
+        <div th:replace="~{fragments/layout :: flash}"></div>
+        <p class="small muted" style="margin-top:0">Kullanıcı adın: <strong th:text="${me.email}">ali.yilmaz</strong>
+            · girişte bunu kullanacaksın.</p>
+        <form th:action="@{/hesap/kur}" method="post" class="form">
+            <label>Yeni şifre
+                <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required autofocus>
+                <small class="muted">En az 8 karakter.</small>
+            </label>
+            <label>Yeni şifre (tekrar)
+                <input type="password" name="repeat" autocomplete="new-password" minlength="8" maxlength="72" required>
+            </label>
+            <th:block th:if="${needsPrivacy}">
+                <label class="check consent" th:if="${me.student}">
+                    <input type="checkbox" name="adult" value="true">
+                    <span>18 yaşındayım ya da büyüğüm <span class="muted">(veli onayı gerekmez)</span></span>
+                </label>
+                <label class="check consent">
+                    <input type="checkbox" name="privacyAccepted" value="true" required>
+                    <span><a th:href="@{/gizlilik}" target="_blank" rel="noopener">Aydınlatma metnini</a> okudum ve
+                        kabul ediyorum.</span>
+                </label>
+            </th:block>
+            <button type="submit" class="btn btn-primary btn-block">Kaydet ve devam et</button>
+        </form>
+    </div>
+    <form th:action="@{/cikis}" method="post" class="center">
+        <button type="submit" class="link-button small">Çıkış</button>
+    </form>
+</main>
+</body>
+</html>

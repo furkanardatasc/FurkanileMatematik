@@ -16,12 +16,14 @@ public class AppUserDetails implements UserDetails {
     private final String email;
     private final String passwordHash;
     private final List<GrantedAuthority> authorities;
+    private final boolean enabled;
 
     public AppUserDetails(User user) {
         this.id = user.getId();
         this.email = user.getEmail();
         this.passwordHash = user.getPasswordHash();
         this.authorities = authoritiesFor(user);
+        this.enabled = !user.isDisabled();
     }
 
     static List<GrantedAuthority> authoritiesFor(User user) {
@@ -63,5 +65,11 @@ public class AppUserDetails implements UserDetails {
     @Override
     public String getUsername() {
         return email;
+    }
+
+    /** Dondurulan hesap giriş yapamaz. */
+    @Override
+    public boolean isEnabled() {
+        return enabled;
     }
 }

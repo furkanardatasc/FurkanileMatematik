@@ -8,6 +8,7 @@ import com.furkanilematematik.service.CalendarService;
 import com.furkanilematematik.service.GeneratedQuestionService;
 import com.furkanilematematik.service.NotificationService;
 import com.furkanilematematik.service.ReviewService;
+import com.furkanilematematik.service.VideoLessonService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.ui.Model;
@@ -27,14 +28,16 @@ public class WebAdvice {
     private final GeneratedQuestionService generatedQuestions;
     private final ReviewService reviews;
     private final NotificationService notifications;
+    private final VideoLessonService videoLessons;
 
     public WebAdvice(UserRepository users, CalendarService calendar, GeneratedQuestionService generatedQuestions,
-                     ReviewService reviews, NotificationService notifications) {
+                     ReviewService reviews, NotificationService notifications, VideoLessonService videoLessons) {
         this.users = users;
         this.calendar = calendar;
         this.generatedQuestions = generatedQuestions;
         this.reviews = reviews;
         this.notifications = notifications;
+        this.videoLessons = videoLessons;
     }
 
     /**
@@ -50,6 +53,9 @@ public class WebAdvice {
         }
         model.addAttribute("unreadNotificationCount", notifications.unreadCount(me.getId()));
         if (me.isStudent()) {
+            // Öğretmen görüntülü dersi başlattıysa her sayfanın üstünde "Katıl" bandı
+            videoLessons.activeFor(me.getId()).stream().findFirst()
+                    .ifPresent(lesson -> model.addAttribute("waitingVideoLesson", lesson));
             // Haftalık dersi olan öğrenci, öğretmen yeni talep almayı kapatsa da takvimini görür
             model.addAttribute("showCalendar", !calendar.lessonTeachersOf(me.getId()).isEmpty()
                     || !calendar.studentLessons(me.getId()).isEmpty());
@@ -75,7 +81,7 @@ public class WebAdvice {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public String uploadTooLarge(HttpServletRequest request) {
-        return redirectBack(request, "Fotoğraf çok büyük. En fazla 10 MB olabilir.");
+        return redirectBack(request, "Dosya çok büyük. En fazla 10 MB olabilir.");
     }
 
     private static String redirectBack(HttpServletRequest request, String message) {

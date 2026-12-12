@@ -31,6 +31,9 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       PUSH_SUBJECT: mailto:${YONETICI_EPOSTA:?.env dosyasında YONETICI_EPOSTA olmalı}
       GUVENLI_CEREZ: ${GUVENLI_CEREZ:-true}
+      # Görüntülü ders (boşsa kapalı). Jitsi ile aynı gizli anahtar kullanılır.
+      VIDEO_DOMAIN: ${VIDEO_ALAN_ADI:-}
+      JITSI_JWT_SECRET: ${JITSI_JWT_SECRET:-}
     volumes:
       - uploads:/app/uploads
     expose:
@@ -47,6 +50,8 @@ services:
       - "443:443"
     environment:
       ALAN_ADI: ${ALAN_ADI:?.env dosyasında ALAN_ADI olmalı}
+      # Görüntülü ders kapalıyken kullanılmayan yerel bir ad (Caddy boş adres kabul etmez)
+      VIDEO_ALAN_ADI: ${VIDEO_ALAN_ADI:-http://goruntulu.localhost}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -68,8 +73,80 @@ services:
       - ./deploy/yedekle.sh:/yedekle.sh:ro
     entrypoint: ["sh", "/yedekle.sh"]
 
+  # ---------- Görüntülü ders: kendi Jitsi sunucumuz ----------
+  # Sadece .env içinde COMPOSE_PROFILES=goruntulu varsa başlar. Giriş sadece uygulamanın imzaladığı
+  # jetonla (JWT) yapılır; misafir girişi kapalı, yani yabancılar sunucuyu kullanamaz.
+  jitsi-web:
+    image: jitsi/web:stable
+    profiles: ["goruntulu"]
+    restart: unless-stopped
+    environment: &jitsi
+      TZ: Europe/Istanbul
+      PUBLIC_URL: https://${VIDEO_ALAN_ADI:-goruntulu.invalid}
+      ENABLE_AUTH: "1"
+      AUTH_TYPE: jwt
+      ENABLE_GUESTS: "0"
+      JWT_APP_ID: furkanilematematik
+      JWT_APP_SECRET: ${JITSI_JWT_SECRET:-}
+      JICOFO_AUTH_PASSWORD: ${JICOFO_SIFRE:-}
+      JVB_AUTH_PASSWORD: ${JVB_SIFRE:-}
+      XMPP_SERVER: xmpp.meet.jitsi
+      # https ve sertifikayı Caddy yapar
+      DISABLE_HTTPS: "1"
+      ENABLE_LETSENCRYPT: "0"
+      ENABLE_HTTP_REDIRECT: "0"
+      ENABLE_WELCOME_PAGE: "0"
+      ENABLE_PREJOIN_PAGE: "0"
+      DEFAULT_LANGUAGE: tr
+      ENABLE_RECORDING: "0"
+      JVB_ADVERTISE_IPS: ${SUNUCU_IP:-}
+    volumes:
+      - jitsi-web:/config
+    networks: [default, meet.jitsi]
+
+  jitsi-prosody:
+    image: jitsi/prosody:stable
+    profiles: ["goruntulu"]
+    restart: unless-stopped
+    environment: *jitsi
+    volumes:
+      - jitsi-prosody:/config
+    networks:
+      meet.jitsi:
+        aliases: [xmpp.meet.jitsi]
+
+  jitsi-jicofo:
+    image: jitsi/jicofo:stable
+    profiles: ["goruntulu"]
+    restart: unless-stopped
+    depends_on: [jitsi-prosody]
+    environment: *jitsi
+    volumes:
+      - jitsi-jicofo:/config
+    networks: [meet.jitsi]
+
+  # Görüntü ve ses bu servisten geçer: sunucuda UDP 10000 açık olmalı (DEPLOY.md)
+  jitsi-jvb:
+    image: jitsi/jvb:stable
+    profiles: ["goruntulu"]
+    restart: unless-stopped
+    depends_on: [jitsi-prosody]
+    environment: *jitsi
+    ports:
+      - "10000:10000/udp"
+    volumes:
+      - jitsi-jvb:/config
+    networks: [meet.jitsi]
+
+networks:
+  meet.jitsi:
+
 volumes:
   db-data:
   uploads:
   caddy-data:
   caddy-config:
+  jitsi-web:
+  jitsi-prosody:
+  jitsi-jicofo:
+  jitsi-jvb:

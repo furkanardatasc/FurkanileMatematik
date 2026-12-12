@@ -4,7 +4,6 @@ import com.furkanilematematik.domain.LessonChange;
 import com.furkanilematematik.domain.LessonFee;
 import com.furkanilematematik.domain.LessonSession;
 import com.furkanilematematik.domain.NotificationType;
-import com.furkanilematematik.domain.Payment;
 import com.furkanilematematik.domain.TimeLabels;
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.domain.WeeklyLesson;
@@ -208,36 +207,6 @@ public class LessonSessionService {
                 fee -> fee.setAmount(value),
                 () -> fees.save(new LessonFee(teacherId, studentId, value)));
         sessions.fillMissingFees(teacherId, studentId, value);
-    }
-
-    @Transactional
-    public Payment addPayment(Long teacherId, Long studentId, BigDecimal amount, LocalDate paidOn, String note) {
-        requireLinked(teacherId, studentId);
-        if (amount == null || amount.signum() <= 0) {
-            throw new BusinessException("Ödeme tutarı sıfırdan büyük olmalı.");
-        }
-        LocalDate date = paidOn != null ? paidOn : LocalDate.now(TimeLabels.ZONE);
-        if (date.isAfter(LocalDate.now(TimeLabels.ZONE))) {
-            throw new BusinessException("Ödeme tarihi ileri bir tarih olamaz.");
-        }
-        User student = users.getReferenceById(studentId);
-        Payment payment = payments.save(new Payment(users.getReferenceById(teacherId), student,
-                amount.setScale(2, RoundingMode.HALF_UP), date, clean(note, 300)));
-        LessonAccount account = account(teacherId, studentId);
-        String remaining = account.isInDebt() ? "Kalan: " + account.getBalanceLabel()
-                : account.isInCredit() ? "Fazla ödeme: " + account.getBalanceLabel() : "Hesap kapandı.";
-        notifications.notifyParents(studentId, null, NotificationType.PAYMENT_RECORDED, "Ödeme kaydedildi",
-                student.getFullName() + " için " + payment.getAmountLabel() + " ödeme kaydedildi. " + remaining,
-                "/veli/cocuk/" + studentId + "#odeme");
-        return payment;
-    }
-
-    @Transactional
-    public void deletePayment(Long paymentId, Long teacherId) {
-        Payment payment = payments.findById(paymentId)
-                .filter(p -> p.getTeacher().getId().equals(teacherId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        payments.delete(payment);
     }
 
     public LessonAccount account(Long teacherId, Long studentId) {

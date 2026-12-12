@@ -11,12 +11,14 @@
 
     <div class="card">
         <div th:replace="~{fragments/layout :: flash}"></div>
-        <div class="alert alert-error" th:if="${param.hata != null}">E-posta veya şifre hatalı.</div>
+        <div class="alert alert-error" th:if="${param.hata != null}">Kullanıcı adı / e-posta veya şifre hatalı.</div>
+        <div class="alert alert-error" th:if="${param.donduruldu != null}">Bu hesap dondurulmuş. Öğretmeninle görüş.</div>
         <div class="alert alert-ok" th:if="${param.cikis != null}">Çıkış yaptın.</div>
 
         <form th:action="@{/giris}" method="post" class="form">
-            <label>E-posta
-                <input type="email" name="username" th:value="${email}" autocomplete="email" required autofocus>
+            <label>E-posta ya da kullanıcı adı
+                <input type="text" name="username" th:value="${email}" autocomplete="username" autocapitalize="none"
+                       autocorrect="off" spellcheck="false" required autofocus>
             </label>
             <label>Şifre
                 <input type="password" name="password" autocomplete="current-password" required>

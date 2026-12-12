@@ -131,7 +131,8 @@
     </section>
 
     <h2 class="h3">Çözüm ve mesajlar</h2>
-    <div class="thread">
+    <div class="thread" id="mesajlar" data-live="hizli"
+         th:attr="data-live-key=${q.replies.size()} + '-' + ${q.status}">
         <p class="muted" th:if="${q.replies.isEmpty()}"
            th:text="${isTeacher} ? 'Henüz cevap yazmadın.' : 'Henüz cevap yok. Öğretmenin çözümü buraya ekleyecek.'">
         </p>

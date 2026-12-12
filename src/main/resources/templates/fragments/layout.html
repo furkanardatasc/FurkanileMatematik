@@ -33,7 +33,9 @@
                         th:if="${dueReviewCount != null and dueReviewCount > 0}"
                         th:text="${dueReviewCount}">2</span></a>
                 <a th:if="${showCalendar}" th:href="@{/ogrenci/takvim}">Ders takvimi</a>
+                <a th:href="@{/dosyalar}">Dosyalar</a>
                 <a th:href="@{/ogrenci/ogretmenlerim}">Öğretmenlerim</a>
+                <a th:href="@{/goruntulu}">Canlı ders</a>
             </th:block>
             <th:block th:if="${me.parent}">
                 <a th:href="@{/veli}">Çocuklarım</a>
@@ -47,9 +49,13 @@
                         th:if="${pendingLessonCount != null and pendingLessonCount > 0}"
                         th:text="${pendingLessonCount}">1</span></a>
                 <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a>
+                <a th:href="@{/dosyalar}">Dosyalar</a>
+                <a th:href="@{/goruntulu}">Canlı ders</a>
                 <a th:if="${me.admin}" th:href="@{/yonetim}">Yönetim</a>
             </th:block>
-            <a th:href="@{/bildirimler}" class="bell" aria-label="Bildirimler">🔔<span class="nav-badge"
+            <a th:href="@{/hesap}" aria-label="Hesabım" title="Hesabım">👤</a>
+            <a th:href="@{/bildirimler}" class="bell" aria-label="Bildirimler" id="zil" data-live
+               th:attr="data-live-key=${unreadNotificationCount}">🔔<span class="nav-badge"
                     th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
                     th:text="${unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}">2</span></a>
             <form th:action="@{/cikis}" method="post" class="inline">
@@ -57,7 +63,18 @@
             </form>
         </nav>
     </div>
+    <a th:if="${waitingVideoLesson != null}" class="video-banner"
+       th:href="@{/goruntulu/{c}(c=${waitingVideoLesson.code})}"
+       th:text="'🎥 ' + ${waitingVideoLesson.teacher.fullName} + ' seni derse çağırıyor · Katıl'">🎥 Katıl</a>
 </header>
+
+<!-- Yönetim paneli sekmeleri -->
+<!-- <nav> değil div: sayfalardaki ~{fragments/layout :: nav} seçicisi <nav> etiketlerini de yakalar -->
+<div th:fragment="adminTabs(tab)" class="tabs" role="navigation">
+    <a th:href="@{/yonetim/ogrenciler}" th:classappend="${tab == 'ogrenciler'} ? 'active'">Öğrenciler</a>
+    <a th:href="@{/yonetim}" th:classappend="${tab == 'ogretmenler'} ? 'active'">Öğretmenler</a>
+    <a th:href="@{/yonetim/yeni}" th:classappend="${tab == 'yeni'} ? 'active'">+ Yeni hesap</a>
+</div>
 
 <!-- Telefon bildirimleri henüz açılmadıysa küçük bir davet (JS gösterir) -->
 <div th:fragment="pushPrompt" class="card notice push-prompt" data-push-prompt hidden>
@@ -159,6 +176,7 @@
         <dt>Yapılan ders</dt><dd th:text="${a.doneCount} + ' (bu ay ' + ${a.thisMonthCount} + ')' + (${a.absentCount > 0} ? ' · ' + ${a.absentCount} + ' kez gelmedi' : '')">8 (bu ay 3)</dd>
         <dt>Toplam</dt><dd th:text="${a.chargedLabel}">6.000 ₺</dd>
         <dt>Ödenen</dt><dd th:text="${a.paidLabel}">4.500 ₺</dd>
+        <th:block th:if="${a.lastPaidLabel != null}"><dt>Son ödeme</dt><dd th:text="${a.lastPaidLabel}">1 Ekim</dd></th:block>
     </dl>
     <p class="small muted" th:if="${a.unpricedCount > 0}"
        th:text="${a.unpricedCount} + ' dersin ücreti henüz girilmedi; toplama dahil değil.'">2 dersin ücreti girilmedi</p>

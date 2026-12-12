@@ -29,6 +29,7 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    /** Giriş adı: kayıt olanlarda e-posta, yöneticinin açtığı hesaplarda kullanıcı adı (@ içermez). */
     @Column(nullable = false, unique = true)
     private String email;
 
@@ -91,6 +92,21 @@ public class User {
     @Column(name = "parent_invite_code", unique = true, length = 12)
     private String parentInviteCode;
 
+    /** Öğretmen: velilerin göreceği IBAN ve alıcı adı. */
+    @Column(length = 34)
+    private String iban;
+
+    @Column(name = "iban_holder", length = 100)
+    private String ibanHolder;
+
+    /** Öğretmen: ay sonunda borcu olan velilere hatırlatma gitsin mi. */
+    @Column(name = "payment_reminders", nullable = false)
+    private boolean paymentReminders = true;
+
+    /** Yöneticinin verdiği geçici şifreyle açılan hesap: ilk girişte şifre değiştirilir. */
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
@@ -110,6 +126,15 @@ public class User {
 
     public boolean isPending() {
         return status == UserStatus.PENDING;
+    }
+
+    public boolean isDisabled() {
+        return status == UserStatus.DISABLED;
+    }
+
+    /** Giriş adı e-posta değil, yöneticinin verdiği kullanıcı adı mı. */
+    public boolean isUsernameLogin() {
+        return email != null && !email.contains("@");
     }
 
     /**
@@ -255,6 +280,43 @@ public class User {
 
     public void setParentInviteCode(String parentInviteCode) {
         this.parentInviteCode = parentInviteCode;
+    }
+
+    public String getIban() {
+        return iban;
+    }
+
+    /** "TR12 0006 1005 ..." biçiminde, okunması kolay IBAN. */
+    public String getIbanLabel() {
+        return iban == null ? null : iban.replaceAll("(.{4})(?!$)", "$1 ");
+    }
+
+    public void setIban(String iban) {
+        this.iban = iban;
+    }
+
+    public String getIbanHolder() {
+        return ibanHolder;
+    }
+
+    public void setIbanHolder(String ibanHolder) {
+        this.ibanHolder = ibanHolder;
+    }
+
+    public boolean isPaymentReminders() {
+        return paymentReminders;
+    }
+
+    public void setPaymentReminders(boolean paymentReminders) {
+        this.paymentReminders = paymentReminders;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 
     public Set<User> getTeachers() {

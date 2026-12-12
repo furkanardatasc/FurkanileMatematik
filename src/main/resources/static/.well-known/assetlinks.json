@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.furkanilematematik.app",
+    "sha256_cert_fingerprints": ["57:25:6D:0B:19:E5:C2:0C:58:D0:36:AD:2E:08:E1:C7:03:27:23:78:A4:04:59:B6:EE:78:91:55:20:5A:1E:12"]
+  }
+}]

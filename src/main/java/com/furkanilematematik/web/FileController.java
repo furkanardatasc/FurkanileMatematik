@@ -2,6 +2,7 @@ package com.furkanilematematik.web;
 
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.FileStorageService;
+import com.furkanilematematik.service.PaymentService;
 import com.furkanilematematik.service.QuestionService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -24,10 +25,12 @@ public class FileController {
 
     private final QuestionService questionService;
     private final FileStorageService storage;
+    private final PaymentService payments;
 
-    public FileController(QuestionService questionService, FileStorageService storage) {
+    public FileController(QuestionService questionService, FileStorageService storage, PaymentService payments) {
         this.questionService = questionService;
         this.storage = storage;
+        this.payments = payments;
     }
 
     @GetMapping("/dosya/soru/{id}")
@@ -44,6 +47,12 @@ public class FileController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return serve(path);
+    }
+
+    /** Ödeme dekontu: sadece ödemenin öğretmeni ve öğrencinin velileri. */
+    @GetMapping("/dosya/dekont/{id}")
+    public ResponseEntity<Resource> receipt(@PathVariable("id") Long id, @AuthenticationPrincipal AppUserDetails me) {
+        return serve(payments.receiptFor(id, me.getId()));
     }
 
     private ResponseEntity<Resource> serve(String relativePath) {

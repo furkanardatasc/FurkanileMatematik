@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Öğrenciler · Yönetim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Yönetim</h1>
+    <div th:replace="~{fragments/layout :: adminTabs(${tab})}"></div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="row-between">
+        <h2 class="h3" th:text="'Öğrenciler (' + ${students.size()} + ')'">Öğrenciler</h2>
+        <a class="btn btn-primary" th:href="@{/yonetim/yeni}">+ Öğrenci ekle</a>
+    </div>
+    <input type="search" class="filter-input" placeholder="Ara: ad ya da kullanıcı adı" data-filter="#ogrenci-listesi">
+    <ul class="list card" id="ogrenci-listesi" th:unless="${students.isEmpty()}">
+        <li th:each="s : ${students}" th:attr="data-filter-text=${s.fullName} + ' ' + ${s.email}">
+            <span class="avatar" th:text="${#strings.substring(s.fullName, 0, 1)}">A</span>
+            <div class="grow">
+                <a class="plain-link" th:href="@{/yonetim/kullanici/{id}(id=${s.id})}" th:text="${s.fullName}">Öğrenci</a>
+                <div class="muted small">
+                    <span th:text="${s.gradeLabel} + ' · ' + ${s.email}">8. sınıf · ali.yilmaz</span>
+                </div>
+                <div class="small" th:text="${s.teachers.isEmpty()} ? 'Öğretmen atanmadı'
+                        : 'Öğretmen: ' + ${#strings.listJoin(s.teachers.![fullName], ', ')}"
+                     th:classappend="${s.teachers.isEmpty()} ? 'text-warning' : 'muted'">Öğretmen: Furkan</div>
+            </div>
+            <div class="right">
+                <span class="badge badge-muted" th:if="${s.disabled}">Donduruldu</span>
+                <span class="badge badge-waiting" th:if="${s.mustChangePassword and !s.disabled}">İlk giriş bekleniyor</span>
+            </div>
+        </li>
+    </ul>
+    <p class="muted" th:if="${students.isEmpty()}">Henüz öğrenci yok.</p>
+
+    <h2 class="h3" th:text="'Veliler (' + ${parents.size()} + ')'">Veliler</h2>
+    <p class="muted small">Veliler, öğrencinin sayfasındaki veli davet linkiyle kendileri kayıt olur (KVKK onayını veli verir).</p>
+    <ul class="list card" th:unless="${parents.isEmpty()}">
+        <li th:each="p : ${parents}">
+            <span class="avatar" th:text="${#strings.substring(p.fullName, 0, 1)}">V</span>
+            <div class="grow">
+                <a class="plain-link" th:href="@{/yonetim/kullanici/{id}(id=${p.id})}" th:text="${p.fullName}">Veli</a>
+                <div class="muted small" th:text="${p.email}">veli@ornek.com</div>
+            </div>
+            <span class="badge badge-muted" th:if="${p.disabled}">Donduruldu</span>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

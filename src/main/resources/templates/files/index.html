@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Dosyalar')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>📎 Dosyalar</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <!-- Öğretmen: dosya gönder -->
+    <th:block th:if="${students != null}">
+        <div class="card notice" th:if="${students.isEmpty()}">
+            <p>Dosya gönderebilmek için önce öğrencin olmalı.</p>
+            <a th:href="@{/ogretmen/ogrenciler}" class="btn btn-primary">Öğrencilerim</a>
+        </div>
+
+        <form th:unless="${students.isEmpty()}" th:action="@{/ogretmen/dosyalar}" method="post"
+              enctype="multipart/form-data" class="form card" data-once>
+            <label>Dosya <span class="muted small">(PDF, Word, Excel, PowerPoint, metin, fotoğraf · en fazla 10 MB)</span>
+                <input type="file" name="file" required
+                       accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,image/*">
+            </label>
+
+            <fieldset class="recipients">
+                <legend>Kime?</legend>
+                <label class="check" th:if="${students.size() > 1}">
+                    <input type="checkbox" data-select-all="students"> <strong>Tüm öğrencilerim</strong>
+                </label>
+                <label class="check" th:each="s : ${students}">
+                    <input type="checkbox" name="students" th:value="${s.id}"
+                           th:checked="${students.size() == 1 or s.id == preselected}">
+                    <span th:text="${s.fullName}">Öğrenci</span>
+                </label>
+            </fieldset>
+
+            <label>Not <span class="muted small">(isteğe bağlı)</span>
+                <textarea name="note" rows="2" maxlength="500" placeholder="Ör. Perşembeye kadar 1-10 arası soruları çöz."></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Gönder</button>
+        </form>
+
+        <h2 class="h3">Gönderdiklerin</h2>
+    </th:block>
+
+    <div class="empty" th:if="${files.isEmpty()}">
+        <div class="empty-icon">📂</div>
+        <p th:if="${students != null}">Henüz dosya göndermedin.</p>
+        <p th:unless="${students != null}">Henüz dosya yok. Öğretmenin dosya gönderince burada görünür ve bildirim gelir.</p>
+    </div>
+
+    <ul class="list plain file-list" th:unless="${files.isEmpty()}">
+        <li th:each="f : ${files}" class="card">
+            <span class="file-icon" th:text="${f.icon}">📄</span>
+            <div class="grow">
+                <a th:href="@{/dosya/paylasim/{id}(id=${f.id})}" class="file-name" th:text="${f.originalName}">dosya.pdf</a>
+                <div class="muted small">
+                    <span th:text="${f.sizeLabel}">1 MB</span> ·
+                    <span th:text="${f.createdAtLabel}">tarih</span>
+                    <th:block th:if="${students == null}"> · <span th:text="${f.teacher.fullName}">Öğretmen</span></th:block>
+                </div>
+                <div class="small" th:if="${students != null}">Kime: <span th:text="${f.recipientNames}">Ali</span></div>
+                <p class="file-note" th:if="${f.note}" th:text="${f.note}">Not</p>
+            </div>
+            <div class="file-actions">
+                <a class="btn" th:href="@{/dosya/paylasim/{id}(id=${f.id})}">İndir</a>
+                <form th:if="${students != null}" th:action="@{/ogretmen/dosyalar/{id}/sil(id=${f.id})}" method="post"
+                      class="inline" data-confirm="Bu dosya silinsin mi? Öğrenciler artık göremez.">
+                    <button type="submit" class="btn btn-danger">Sil</button>
+                </form>
+            </div>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

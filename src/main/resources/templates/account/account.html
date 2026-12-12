@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Hesabım')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Hesabım</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="card">
+        <p style="margin-top:0"><strong th:text="${me.fullName}">Ad Soyad</strong></p>
+        <p class="small muted" style="margin:0"
+           th:text="(${me.usernameLogin} ? 'Kullanıcı adı: ' : 'E-posta: ') + ${me.email}">Kullanıcı adı: ali.yilmaz</p>
+    </section>
+
+    <h2 class="h3">Şifre değiştir</h2>
+    <form th:action="@{/hesap/sifre}" method="post" class="form card">
+        <label>Şu anki şifre
+            <input type="password" name="current" autocomplete="current-password" required>
+        </label>
+        <label>Yeni şifre
+            <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+        </label>
+        <label>Yeni şifre (tekrar)
+            <input type="password" name="repeat" autocomplete="new-password" minlength="8" maxlength="72" required>
+        </label>
+        <button type="submit" class="btn btn-primary">Şifreyi değiştir</button>
+    </form>
+</main>
+</body>
+</html>

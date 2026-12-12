@@ -4,23 +4,23 @@
 <body>
 <header th:replace="~{fragments/layout :: nav}"></header>
 <main class="container narrow">
-    <a th:href="@{/ogretmen/ogrenciler/{id}(id=${session.student.id})} + '#dersler'" class="back">← Öğrenci</a>
+    <a th:href="@{/ogretmen/ogrenciler/{id}(id=${lesson.student.id})} + '#dersler'" class="back">← Öğrenci</a>
     <h1>Ders notu</h1>
     <p class="muted" style="margin-top:-.75rem"
-       th:text="${session.student.fullName} + ' · ' + ${session.dayLabel} + ' ' + ${session.timeLabel}">Ayşe · 6 Ekim 17:00</p>
+       th:text="${lesson.student.fullName} + ' · ' + ${lesson.dayLabel} + ' ' + ${lesson.timeLabel}">Ayşe · 6 Ekim 17:00</p>
     <div th:replace="~{fragments/layout :: flash}"></div>
 
-    <form th:action="@{/ogretmen/dersler/oturum/{id}(id=${session.id})}" method="post" class="form card">
+    <form th:action="@{/ogretmen/dersler/oturum/{id}(id=${lesson.id})}" method="post" class="form card">
         <label>Bugün ne yaptık?
-            <textarea name="summary" rows="3" maxlength="2000" th:text="${session.summary}"
+            <textarea name="summary" rows="3" maxlength="2000" th:text="${lesson.summary}"
                       placeholder="Ör. Üslü ifadelerde çarpma ve bölmeyi bitirdik."></textarea>
         </label>
         <label>Ödev
-            <textarea name="homework" rows="3" maxlength="2000" th:text="${session.homework}"
+            <textarea name="homework" rows="3" maxlength="2000" th:text="${lesson.homework}"
                       placeholder="Ör. Kitaptan 45-48. sayfalar, 20 soru."></textarea>
         </label>
         <label class="check">
-            <input type="checkbox" name="absent" value="true" th:checked="${session.absent}">
+            <input type="checkbox" name="absent" value="true" th:checked="${lesson.absent}">
             Öğrenci bu derse gelmedi <span class="muted small">(ücretlendirilmez)</span>
         </label>
         <p class="muted small" style="margin:0">Not ve ödevi öğrenci ve velisi görür; ilk kayıtta ikisine de bildirim gider.</p>

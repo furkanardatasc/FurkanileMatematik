@@ -14,11 +14,18 @@ public enum NotificationType {
     LESSON_MOVED("↪️"),
     LESSON_ENDED("🏁"),
     ACCOUNT_APPROVED("🎉"),
+    STUDENT_ASSIGNED("👋"),
+    VIDEO_LESSON("🎥"),
     CONSENT_GIVEN("🤝"),
     LESSON_NOTE("📝"),
     PARENT_MESSAGE("✉️"),
     PAYMENT_RECORDED("💰"),
-    WEEKLY_SUMMARY("📊");
+    PAYMENT_REPORTED("💳"),
+    PAYMENT_REJECTED("⚠️"),
+    PAYMENT_DUE("🧾"),
+    WEEKLY_SUMMARY("📊"),
+    FILE_SHARED("📎"),
+    LINK_REMOVED("🚪");
 
     private final String icon;
 

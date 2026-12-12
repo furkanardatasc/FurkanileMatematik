@@ -31,6 +31,7 @@ yapılır: **uygulama + veritabanı + otomatik https + günlük yedek** tek komu
    → *update ip*.
 5. Oracle'ın güvenlik duvarında 80 ve 443'ü aç: Instance sayfası → *Subnet* → *Security Lists* →
    *Default Security List* → *Add Ingress Rules*: Source `0.0.0.0/0`, TCP, Destination port `80,443`.
+   Görüntülü ders için bir kural daha ekle: Source `0.0.0.0/0`, **UDP**, Destination port `10000`.
 
 **C) Sunucuya bağlan**
 
@@ -43,6 +44,7 @@ Oracle'ın Ubuntu imajında ayrıca iptables kuralları var; 80 ve 443'ü orada 
 ```bash
 sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
 sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -I INPUT 6 -p udp --dport 10000 -j ACCEPT
 sudo netfilter-persistent save
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker ubuntu
@@ -135,6 +137,30 @@ docker compose logs -f app
 (uygulama çalışmaya devam eder). Tarayıcıda `https://alan-adin.com` adresini aç.
 
 > **Önemli:** İlk kayıt olan öğretmen **yönetici** olur. Yayına alır almaz **ilk kaydı sen yap.**
+
+## 6b. Görüntülü ders (kendi Jitsi sunucumuz)
+
+Dersler kendi sunucumuzdan geçer; ücretsiz ve süre sınırı yok. Giriş sadece uygulamanın verdiği jetonla olur,
+yani sadece o dersin öğretmeni ve öğrencisi girebilir.
+
+1. Oracle güvenlik listesinde **UDP 10000** açık olmalı ve iptables kuralı eklenmiş olmalı (yukarıdaki Oracle bölümü).
+2. `.env` içinde:
+   ```
+   COMPOSE_PROFILES=goruntulu
+   VIDEO_ALAN_ADI=meet.furkanilematematik.duckdns.org
+   SUNUCU_IP=sunucunun-public-ip-adresi
+   JITSI_JWT_SECRET=...   # openssl rand -hex 32
+   JICOFO_SIFRE=...       # openssl rand -hex 32
+   JVB_SIFRE=...          # openssl rand -hex 32
+   ```
+   DuckDNS alt adları kendiliğinden çalışır (`meet.` için ayrıca bir şey eklemen gerekmez).
+3. `docker compose up -d` → Caddy `meet.` adresi için de sertifika alır.
+4. Dene: bilgisayarda öğrenci sayfası → **🎥 Görüntülü ders → Başlat**; telefonda öğrenci hesabıyla gelen
+   bildirime dokun. Görüntü gelmiyorsa ilk bakılacak yer UDP 10000 ve `SUNUCU_IP`:
+   `docker compose logs jitsi-jvb`.
+
+Sunucu adresi ya da gizli anahtar değişirse `docker compose down` sonra `docker volume rm` ile `jitsi-*`
+birimlerini silip yeniden başlat (Jitsi ayarları ilk açılışta bu birimlere yazılır).
 
 ## 7. (İsteğe bağlı) Bilgisayardaki verileri sunucuya taşı
 

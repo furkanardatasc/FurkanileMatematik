@@ -3,6 +3,8 @@ package com.furkanilematematik.web;
 import com.furkanilematematik.domain.QuestionStatus;
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.security.AppUserDetails;
+import com.furkanilematematik.service.LessonAccount;
+import com.furkanilematematik.service.LessonSessionService;
 import com.furkanilematematik.service.QuestionService;
 import com.furkanilematematik.service.UserService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,9 +28,12 @@ public class TeacherController {
 
     private final UserService userService;
     private final QuestionService questionService;
-    public TeacherController(UserService userService, QuestionService questionService) {
+    private final LessonSessionService lessons;
+
+    public TeacherController(UserService userService, QuestionService questionService, LessonSessionService lessons) {
         this.userService = userService;
         this.questionService = questionService;
+        this.lessons = lessons;
     }
 
     @GetMapping
@@ -45,11 +50,15 @@ public class TeacherController {
     @GetMapping("/ogrenciler")
     public String students(@AuthenticationPrincipal AppUserDetails me, Model model) {
         User teacher = userService.get(me.getId());
+        lessons.syncForTeacher(me.getId());
         List<StudentRow> rows = userService.studentsOf(me.getId()).stream()
                 .map(s -> new StudentRow(s,
                         questionService.countFor(me.getId(), s.getId()),
-                        questionService.countFor(me.getId(), s.getId(), QuestionStatus.WAITING)))
+                        questionService.countFor(me.getId(), s.getId(), QuestionStatus.WAITING),
+                        lessons.account(me.getId(), s.getId())))
                 .toList();
+        model.addAttribute("teacher", teacher);
+        model.addAttribute("pendingPayments", rows.stream().mapToLong(StudentRow::getPendingPayments).sum());
         String joinLink = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/kayit").queryParam("kod", teacher.getInviteCode()).toUriString();
         model.addAttribute("rows", rows);
@@ -77,11 +86,22 @@ public class TeacherController {
         private final User student;
         private final long total;
         private final long waiting;
+        private final LessonAccount account;
 
-        StudentRow(User student, long total, long waiting) {
+        StudentRow(User student, long total, long waiting, LessonAccount account) {
             this.student = student;
             this.total = total;
             this.waiting = waiting;
+            this.account = account;
+        }
+
+        /** Borç etiketi ve onay bekleyen ödeme bildirimi (sadece öğretmen görür). */
+        public LessonAccount getAccount() {
+            return account;
+        }
+
+        public long getPendingPayments() {
+            return account.getPendingPayments().size();
         }
 
         public User getStudent() {

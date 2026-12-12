@@ -94,6 +94,12 @@ Model yoğunsa uygulama birkaç kez tekrar dener, son denemede yedek modele geç
 - **Dersler ve ödeme:** Haftalık programdaki dersler saati geçince otomatik "yapıldı" kaydedilir (iptaller hariç).
   Öğretmen her derse not/ödev yazar ya da "gelmedi" işaretler; ders başı ücret ve alınan ödemeleri girer, bakiye
   hesaplanır. Online ödeme yoktur.
+- **Ödeme bildirimi:** Veli sayfanın en üstünde "Ödenecek" tutarı görür, "Ödeme yaptım, bildir" ile tutar, tarih,
+  ödeme şekli ve isteğe bağlı dekont (fotoğraf ya da PDF) gönderir. Öğretmen öğrenci sayfasında **Onayla** derse bakiyeye
+  işlenir, **Reddet** derse veliye notuyla bildirim gider. Öğretmen elden aldığı ödemeyi de doğrudan girebilir.
+- **IBAN ve hatırlatma:** Öğretmen *Öğrencilerim → Ödeme bilgilerim* bölümüne IBAN'ını girer (kontrol hanesi doğrulanır);
+  veli "Kopyala" butonuyla görür. Ayın son günü 19:00'da borcu olan veliye kibar bir hatırlatma gider (kapatılabilir).
+  Borç etiketleri sadece öğretmenin öğrenci listesinde görünür.
 - **Bildirimler:** veliye ders iptal/taşıma, ders notu, ödeme kaydı, mesaj ve her Pazar 20:00 haftalık özet.
 
 ### Bildirimler
@@ -106,6 +112,23 @@ Model yoğunsa uygulama birkaç kez tekrar dener, son denemede yedek modele geç
 - **Kime ne gider:** Öğretmene yeni soru, öğrencinin ek mesajı, ders talebi, yapay zekanın hazırladığı benzer
   sorular. Öğrenciye cevap, ders onayı/iptali/taşınması, yeni pratik soruları ve her akşam 18:00'de
   "tekrar zamanı" hatırlatması (günde en fazla bir kez).
+
+### Yönetim paneli (yönetici)
+
+- **Yönetim → + Yeni hesap:** Öğrenci ya da öğretmen hesabını sen açarsın. Kullanıcı adı addan üretilir
+  (ör. `ayse.yilmaz`), geçici şifre bir kez gösterilir; **Bilgileri kopyala** ile WhatsApp'tan gönderirsin.
+  Öğrenci ilk girişte kendi şifresini belirler (ve aydınlatma metnini onaylar).
+- Öğrenciler kendileri de kayıt olabilir (davet kodu ile); iki yol birlikte çalışır.
+- **Yönetim → Öğrenciler:** arama, öğrenci sayfası: öğretmen atama, veli davet bağlantısı, şifre sıfırlama,
+  hesabı dondurma (dondurulan hesabın açık oturumu da kapanır).
+- Herkes **👤 Hesabım** sayfasından şifresini değiştirebilir.
+
+### Görüntülü ders
+
+- Öğretmen öğrenci sayfasında **🎥 Görüntülü ders → Başlat**. Öğrenciye telefon bildirimi ve 6 haneli kod gider;
+  öğrencinin her sayfasının üstünde "Katıl" bandı çıkar. Bildirim gelmezse **Canlı ders** sayfasına kodu yazar.
+- Kod tek başına yetmez: derse sadece o dersin öğretmeni ve öğrencisi girebilir. Ders 6 saat sonra kendiliğinden kapanır.
+- Görüntü kendi Jitsi sunucumuzdan geçer (kurulum: DEPLOY.md 6b). `VIDEO_DOMAIN` boşsa sayfa "sunucu kurulmadı" der.
 
 ### Sunucuya kurulum
 
@@ -124,7 +147,10 @@ Sunucuda bu ortam değişkenleri ile değiştirilir (yerelde varsayılanlar yete
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | Kullanılan modeller (varsayılan `gemini-3.5-flash`, yedek `gemini-flash-lite-latest`) |
 | `PUSH_SUBJECT` | Bildirim servislerinin ulaşabileceği adres, ör. `mailto:sen@ornek.com` |
 | `REMINDER_CRON` | Günlük tekrar hatırlatması zamanı (varsayılan her gün 18:00, İstanbul saati) |
+| `PAYMENT_REMINDER_CRON` | Ay sonu ödeme hatırlatması (varsayılan ayın son günü 19:00) |
 | `GUVENLI_CEREZ` | Sunucuda oturum çerezi sadece https ile (varsayılan `true`) |
+| `VIDEO_DOMAIN` | Görüntülü ders sunucusu (Jitsi) adresi, ör. `meet.alan-adi.com`. Boşsa görüntülü ders kapalı |
+| `JITSI_JWT_SECRET` | Jitsi giriş jetonlarını imzalayan gizli anahtar (Jitsi sunucusundakiyle aynı) |
 
 ## Yol haritası
 

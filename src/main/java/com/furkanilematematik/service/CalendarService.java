@@ -210,6 +210,21 @@ public class CalendarService {
         return lesson;
     }
 
+    /** Öğrenci ile öğretmen ayrıldı: aradaki haftalık dersler biter, bekleyen talepler reddedilir (bildirimsiz). */
+    @Transactional
+    public void endAllBetween(Long teacherId, Long studentId) {
+        for (WeeklyLesson lesson : lessons.findByTeacherIdAndStatusIn(teacherId, BLOCKING)) {
+            if (!lesson.getStudent().getId().equals(studentId)) {
+                continue;
+            }
+            if (lesson.isActive()) {
+                lesson.end();
+            } else {
+                lesson.setStatus(WeeklyLessonStatus.REJECTED);
+            }
+        }
+    }
+
     private void notifyStudent(WeeklyLesson lesson, NotificationType type, String title, String body) {
         Long studentId = lesson.getStudent().getId();
         notifications.notify(studentId, type, title, body, "/ogrenci/takvim");

@@ -15,7 +15,7 @@
         Bu öğrencinin henüz bağlı velisi yok. Öğrenci sayfasındaki veli davet linkini paylaşabilirsin.
     </p>
 
-    <div class="thread">
+    <div class="thread" id="mesajlar" data-live="hizli" th:attr="data-live-key=${messages.size()}">
         <p class="muted" th:if="${messages.isEmpty()}">Henüz mesaj yok.</p>
         <article th:each="m : ${messages}" class="reply"
                  th:classappend="${m.author.id == me.id} ? 'reply-student' : 'reply-teacher'">

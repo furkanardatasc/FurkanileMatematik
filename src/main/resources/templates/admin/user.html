@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head(${user.fullName} + ' · Yönetim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <a th:href="${user.teacher} ? @{/yonetim} : @{/yonetim/ogrenciler}" class="back">← Yönetim</a>
+    <h1 th:text="${user.fullName}">Ad Soyad</h1>
+    <p class="muted" style="margin-top:-.75rem">
+        <span th:text="${user.student} ? 'Öğrenci · ' + ${user.gradeLabel} : (${user.parent} ? 'Veli' : 'Öğretmen')">Öğrenci</span>
+        <span class="badge" th:if="${user.admin}">Yönetici</span>
+        <span class="badge badge-muted" th:if="${user.disabled}">Donduruldu</span>
+        <span class="badge badge-waiting" th:if="${user.mustChangePassword}">İlk giriş bekleniyor</span>
+    </p>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <!-- Yeni hesap / şifre sıfırlama sonrası: bir kez gösterilir -->
+    <section class="card credentials-card" th:if="${credentialsPassword != null}">
+        <p style="margin-top:0"><strong>🔑 Giriş bilgileri</strong>
+            <span class="muted small">· bu şifre bir daha gösterilmez, şimdi kopyala ve öğrenciye ilet</span></p>
+        <dl class="answers">
+            <dt>Kullanıcı adı</dt><dd><code th:text="${credentialsLogin}">ayse.yilmaz</code></dd>
+            <dt>Geçici şifre</dt><dd><code th:text="${credentialsPassword}">k7mq-x4pa</code></dd>
+        </dl>
+        <button type="button" class="btn btn-primary btn-block" th:attr="data-copy-value=${credentialsText}">
+            Bilgileri kopyala (WhatsApp'a yapıştır)</button>
+    </section>
+
+    <section class="card">
+        <dl class="answers small" style="margin:0">
+            <dt th:text="${user.usernameLogin} ? 'Kullanıcı adı' : 'E-posta'">Kullanıcı adı</dt>
+            <dd th:text="${user.email}">ayse.yilmaz</dd>
+            <dt>Kayıt</dt><dd th:text="${user.createdAtLabel}">1 Ekim</dd>
+            <th:block th:if="${user.student}">
+                <dt>Yapay zeka</dt>
+                <dd th:text="${user.aiAllowed} ? 'Açık' : 'Veli onayı bekleniyor'">Açık</dd>
+            </th:block>
+        </dl>
+        <a th:if="${user.student and #lists.contains(user.teachers.![id], meId)}"
+           th:href="@{/ogretmen/ogrenciler/{id}(id=${user.id})}" class="btn btn-block" style="margin-top:.75rem">
+            Öğrenci sayfasını aç (sorular, dersler, ödeme)</a>
+    </section>
+
+    <!-- Öğrenci: öğretmen ataması -->
+    <th:block th:if="${user.student}">
+        <h2 class="h3">Öğretmenleri</h2>
+        <form th:action="@{/yonetim/kullanici/{id}/ogretmenler(id=${user.id})}" method="post" class="form card">
+            <label class="check" th:each="t : ${teachers}">
+                <input type="checkbox" name="teacherIds" th:value="${t.id}"
+                       th:checked="${#lists.contains(user.teachers.![id], t.id)}">
+                <span th:text="${t.fullName}">Öğretmen</span>
+            </label>
+            <button type="submit" class="btn">Kaydet</button>
+        </form>
+
+        <h2 class="h3">Veli</h2>
+        <div class="card">
+            <ul class="list plain" th:unless="${parents.isEmpty()}">
+                <li th:each="p : ${parents}">
+                    <a class="plain-link grow" th:href="@{/yonetim/kullanici/{id}(id=${p.id})}" th:text="${p.fullName}">Veli</a>
+                    <span class="muted small" th:text="${p.email}">veli@ornek.com</span>
+                </li>
+            </ul>
+            <p class="small" th:if="${parents.isEmpty()}">Bağlı veli yok. Veli davet linki:</p>
+            <div class="copy-row">
+                <input type="text" readonly th:value="${parentInviteLink}" id="parent-link">
+                <button type="button" class="btn" data-copy="parent-link">Kopyala</button>
+            </div>
+        </div>
+    </th:block>
+
+    <th:block th:if="${user.parent}">
+        <h2 class="h3">Çocukları</h2>
+        <ul class="list card">
+            <li th:each="c : ${children}">
+                <a class="plain-link" th:href="@{/yonetim/kullanici/{id}(id=${c.id})}" th:text="${c.fullName}">Çocuk</a>
+            </li>
+        </ul>
+    </th:block>
+
+    <th:block th:if="${user.teacher}">
+        <h2 class="h3" th:text="'Öğrencileri (' + ${students.size()} + ')'">Öğrencileri</h2>
+        <ul class="list card" th:unless="${students.isEmpty()}">
+            <li th:each="s : ${students}">
+                <a class="plain-link" th:href="@{/yonetim/kullanici/{id}(id=${s.id})}" th:text="${s.fullName}">Öğrenci</a>
+            </li>
+        </ul>
+    </th:block>
+
+    <!-- Hesap işlemleri (yöneticinin kendisi ve diğer yöneticiler hariç) -->
+    <th:block th:unless="${user.id == meId or user.admin}">
+        <h2 class="h3">Hesap</h2>
+        <div class="card account-actions">
+            <form th:action="@{/yonetim/kullanici/{id}/sifre-sifirla(id=${user.id})}" method="post"
+                  data-confirm="Yeni geçici şifre üretilsin mi? Eski şifre ve açık oturumlar geçersiz olur.">
+                <button type="submit" class="btn btn-block">🔑 Şifre sıfırla</button>
+            </form>
+            <form th:action="@{/yonetim/kullanici/{id}/dondur(id=${user.id})}" method="post"
+                  th:attr="data-confirm=${user.disabled} ? 'Hesap tekrar açılsın mı?' : 'Hesap dondurulsun mu? Giriş yapamaz; verileri silinmez.'">
+                <input type="hidden" name="disabled" th:value="${!user.disabled}">
+                <button type="submit" class="btn btn-block" th:classappend="${user.disabled} ? 'btn-success' : 'btn-danger'"
+                        th:text="${user.disabled} ? 'Hesabı tekrar aç' : '⛔ Hesabı dondur'">Hesabı dondur</button>
+            </form>
+        </div>
+    </th:block>
+</main>
+</body>
+</html>

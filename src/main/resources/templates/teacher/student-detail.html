@@ -12,12 +12,107 @@
     </p>
     <div th:replace="~{fragments/layout :: flash}"></div>
 
+    <!-- Görüntülü ders -->
+    <section class="card video-call">
+        <div class="grow">
+            <strong>🎥 Görüntülü ders</strong>
+            <div class="muted small" th:if="${activeVideo != null}"
+                 th:text="'Açık · kod ' + ${activeVideo.codeLabel} + ' · ' + ${activeVideo.startedAtLabel}">Açık · kod</div>
+            <div class="muted small" th:if="${activeVideo == null}">Başlatınca öğrenciye bildirim ve kod gider.</div>
+        </div>
+        <a th:if="${activeVideo != null}" class="btn btn-primary" th:href="@{/goruntulu/{c}(c=${activeVideo.code})}">Derse dön</a>
+        <form th:if="${activeVideo == null}" th:action="@{/ogretmen/ogrenciler/{id}/goruntulu(id=${student.id})}"
+              method="post" class="inline" data-once>
+            <button type="submit" class="btn btn-primary" data-busy-text="Başlatılıyor…">Başlat</button>
+        </form>
+    </section>
+
+    <!-- Dosya gönder -->
+    <section class="card video-call">
+        <div class="grow">
+            <strong>📎 Dosya gönder</strong>
+            <div class="muted small">PDF, Word, Excel, fotoğraf… Öğrenciye bildirim gider.</div>
+        </div>
+        <a class="btn" th:href="@{/dosyalar(ogrenci=${student.id})}">Gönder</a>
+    </section>
+
     <nav class="tabs section-tabs">
+        <a href="#odeme">Ödeme</a>
         <a href="#analiz">Analiz</a>
         <a href="#dersler">Dersler</a>
-        <a href="#odeme">Ödeme</a>
         <a href="#veli">Veli</a>
     </nav>
+
+    <!-- Ödeme: en üstte -->
+    <section id="odeme">
+        <!-- Velinin bildirdiği, onay bekleyen ödemeler -->
+        <div th:each="p : ${account.pendingPayments}" class="card pending-report">
+            <p class="small" style="margin:0">
+                💳 <strong th:text="${p.reportedBy.fullName}">Veli</strong> ödeme yaptığını bildirdi
+            </p>
+            <div class="pending-amount">
+                <strong th:text="${p.amountLabel}">750 ₺</strong>
+                <span class="muted small" th:text="${p.paidOnLabel} + ' · ' + ${p.method.label}">8 Ekim · Havale / EFT</span>
+            </div>
+            <p class="small muted" style="margin:0" th:if="${p.note != null}" th:text="${p.note}">Ekim ayı</p>
+            <a th:if="${p.hasReceipt()}" th:href="@{/dosya/dekont/{id}(id=${p.id})}" target="_blank" rel="noopener"
+               class="small">📎 Dekontu aç</a>
+            <div class="row-form">
+                <form th:action="@{/ogretmen/odemeler/{id}/onayla(id=${p.id})}" method="post" class="grow" data-once>
+                    <button type="submit" class="btn btn-success btn-block">✓ Onayla, bakiyeye işle</button>
+                </form>
+            </div>
+            <details>
+                <summary class="small">Onaylamıyorum</summary>
+                <form th:action="@{/ogretmen/odemeler/{id}/reddet(id=${p.id})}" method="post" class="form">
+                    <input type="text" name="reason" maxlength="300" placeholder="Veliye not (isteğe bağlı), ör. Hesabıma ulaşmadı">
+                    <button type="submit" class="btn btn-danger">Reddet</button>
+                </form>
+            </details>
+        </div>
+
+        <div class="card account-card">
+            <div th:replace="~{fragments/layout :: accountSummary(${account}, false)}"></div>
+
+            <form th:action="@{/ogretmen/ogrenciler/{id}/ucret(id=${student.id})}" method="post" class="row-form">
+                <input type="number" name="amount" min="0" step="0.01" required aria-label="Ders ücreti"
+                       th:value="${account.fee}" placeholder="Ders başı ücret (₺)">
+                <button type="submit" class="btn">Ücreti kaydet</button>
+            </form>
+
+            <details class="payment-form">
+                <summary><strong>Ödeme al</strong> <span class="muted small">· elden aldığın ya da kendin gördüğün ödeme</span></summary>
+                <form th:action="@{/ogretmen/ogrenciler/{id}/odeme(id=${student.id})}" method="post" class="form">
+                    <div class="row-form" style="margin-top:0">
+                        <input type="number" name="amount" min="0.01" step="0.01" required placeholder="Tutar (₺)" aria-label="Tutar">
+                        <input type="date" name="paidOn" aria-label="Tarih">
+                    </div>
+                    <input type="text" name="note" maxlength="300" placeholder="Not (isteğe bağlı), ör. Ekim ayı">
+                    <button type="submit" class="btn btn-primary">Ödemeyi kaydet</button>
+                    <p class="small muted" style="margin:0">Veliye bildirim gider.</p>
+                </form>
+            </details>
+
+            <ul class="list plain small" th:unless="${account.payments.isEmpty()}">
+                <li th:each="p : ${account.payments}">
+                    <div class="grow">
+                        <span th:text="${p.paidOnLabel} + (${p.note != null} ? ' · ' + ${p.note} : '')">1 Ekim</span>
+                        <span class="muted" th:if="${p.reportedBy != null}" th:text="'· veli bildirdi'">· veli bildirdi</span>
+                        <a th:if="${p.hasReceipt()}" th:href="@{/dosya/dekont/{id}(id=${p.id})}" target="_blank"
+                           rel="noopener">dekont</a>
+                        <div th:if="${p.rejected}" class="text-danger"
+                             th:text="'Reddedildi' + (${p.rejectReason != null} ? ': ' + ${p.rejectReason} : '')">Reddedildi</div>
+                    </div>
+                    <strong th:text="${p.amountLabel}" th:classappend="${p.rejected} ? 'strike'">1.000 ₺</strong>
+                    <form th:action="@{/ogretmen/odemeler/{id}/sil(id=${p.id})}" method="post" class="inline"
+                          data-confirm="Bu ödeme kaydı silinsin mi?">
+                        <input type="hidden" name="studentId" th:value="${student.id}">
+                        <button type="submit" class="link-button small">Sil</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </section>
 
     <!-- Analiz -->
     <section id="analiz" class="card review-hero">
@@ -75,40 +170,6 @@
         Henüz yapılmış ders yok. Haftalık dersin saati geçince ders burada otomatik görünür.
     </p>
 
-    <!-- Ödeme -->
-    <h2 class="h3" id="odeme">💰 Ödeme</h2>
-    <div class="card account-card">
-        <div th:replace="~{fragments/layout :: accountSummary(${account}, false)}"></div>
-
-        <form th:action="@{/ogretmen/ogrenciler/{id}/ucret(id=${student.id})}" method="post" class="row-form">
-            <input type="number" name="amount" min="0" step="0.01" required aria-label="Ders ücreti"
-                   th:value="${account.fee}" placeholder="Ders başı ücret (₺)">
-            <button type="submit" class="btn">Ücreti kaydet</button>
-        </form>
-
-        <form th:action="@{/ogretmen/ogrenciler/{id}/odeme(id=${student.id})}" method="post" class="form payment-form">
-            <p class="small" style="margin:0"><strong>Ödeme al</strong> <span class="muted">· veliye bildirim gider</span></p>
-            <div class="row-form" style="margin-top:0">
-                <input type="number" name="amount" min="0.01" step="0.01" required placeholder="Tutar (₺)" aria-label="Tutar">
-                <input type="date" name="paidOn" aria-label="Tarih">
-            </div>
-            <input type="text" name="note" maxlength="300" placeholder="Not (isteğe bağlı), ör. Ekim ayı">
-            <button type="submit" class="btn btn-primary">Ödemeyi kaydet</button>
-        </form>
-
-        <ul class="list plain small" th:unless="${account.payments.isEmpty()}">
-            <li th:each="p : ${account.payments}">
-                <span class="grow" th:text="${p.paidOnLabel} + (${p.note != null} ? ' · ' + ${p.note} : '')">1 Ekim</span>
-                <strong th:text="${p.amountLabel}">1.000 ₺</strong>
-                <form th:action="@{/ogretmen/odemeler/{id}/sil(id=${p.id})}" method="post" class="inline"
-                      data-confirm="Bu ödeme kaydı silinsin mi?">
-                    <input type="hidden" name="studentId" th:value="${student.id}">
-                    <button type="submit" class="link-button small">Sil</button>
-                </form>
-            </li>
-        </ul>
-    </div>
-
     <!-- Veli -->
     <h2 class="h3" id="veli">👪 Veli</h2>
     <div class="card">
@@ -133,6 +194,17 @@
         <p class="small muted" style="margin:0" th:text="'Kod: ' + ${parentInviteCode}">Kod: M4K9TZ</p>
         <a th:href="@{/ogretmen/ogrenciler/{id}/veli-mesajlari(id=${student.id})}" class="btn btn-block" style="margin-top:.75rem">
             💬 Veliyle mesajlaş</a>
+    </div>
+
+    <h2 class="h3" id="cikar">🚪 Öğrenci dersleri bıraktıysa</h2>
+    <div class="card">
+        <p class="small muted" style="margin-top:0">Öğrenci listenden çıkar, haftalık dersleri biter ve sana soru
+            gönderemez. Hesabı silinmez; eski soruları ve ödemeleri kayıtlı kalır. İstersen davet koduyla tekrar
+            bağlanabilir.</p>
+        <form th:action="@{/ogretmen/ogrenciler/{id}/cikar(id=${student.id})}" method="post"
+              th:attr="data-confirm=${student.fullName} + ' öğrenci listenden çıkarılsın mı? Haftalık dersleri de biter.'">
+            <button type="submit" class="btn btn-danger btn-block">Öğrenci listemden çıkar</button>
+        </form>
     </div>
 </main>
 </body>

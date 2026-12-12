@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Canlı ders')}"></head>
+<body class="video-page live-page">
+<header class="video-bar">
+    <a th:href="@{${backUrl}}" class="video-back" aria-label="Geri">←</a>
+    <div class="grow">
+        <strong th:text="${other.fullName}">Ad</strong>
+        <span class="muted small" th:text="'· kod ' + ${lesson.codeLabel}">· kod 482 913</span>
+    </div>
+    <form th:if="${isTeacher}" th:action="@{/goruntulu/{c}/bitir(c=${lesson.code})}" method="post" class="inline"
+          data-confirm="Ders bitirilsin mi? Tahta ve mesajlar silinir, öğrenci bu kodla tekrar giremez.">
+        <button type="submit" class="btn btn-danger small">Dersi bitir</button>
+    </form>
+</header>
+
+<div id="live" class="live-layout"
+     th:attr="data-base=@{/goruntulu/{c}/tahta(c=${lesson.code})}, data-back=@{${backUrl}}">
+
+    <!-- Ortak tahta -->
+    <section class="board-area">
+        <div class="board-tools" id="board-tools">
+            <div class="tool-group" role="group" aria-label="Araç">
+                <button type="button" class="tool active" data-tool="pen" title="Kalem">✏️</button>
+                <button type="button" class="tool" data-tool="marker" title="Fosforlu kalem">🖍️</button>
+                <button type="button" class="tool" data-tool="eraser" title="Silgi">🧽</button>
+            </div>
+            <div class="tool-group" role="group" aria-label="Renk">
+                <button type="button" class="swatch active" data-color="#1f2937" style="--c:#1f2937" title="Siyah"></button>
+                <button type="button" class="swatch" data-color="#2563eb" style="--c:#2563eb" title="Mavi"></button>
+                <button type="button" class="swatch" data-color="#dc2626" style="--c:#dc2626" title="Kırmızı"></button>
+                <button type="button" class="swatch" data-color="#16a34a" style="--c:#16a34a" title="Yeşil"></button>
+                <button type="button" class="swatch" data-color="#f59e0b" style="--c:#f59e0b" title="Turuncu"></button>
+            </div>
+            <div class="tool-group" role="group" aria-label="Kalınlık">
+                <button type="button" class="tool size" data-size="1" title="İnce">•</button>
+                <button type="button" class="tool size active" data-size="2" title="Orta">●</button>
+                <button type="button" class="tool size" data-size="4" title="Kalın">⬤</button>
+            </div>
+            <div class="tool-group">
+                <button type="button" class="tool" id="undo" title="Geri al">↶</button>
+                <button type="button" class="tool" id="clear-page" th:if="${isTeacher}" title="Bu sayfayı temizle">🗑️</button>
+            </div>
+        </div>
+        <p class="board-status" id="board-status" hidden></p>
+
+        <div class="board-stage" id="board-stage">
+            <div class="board-page" id="board-page">
+                <canvas id="board-bg"></canvas>
+                <canvas id="board-ink"></canvas>
+                <div class="board-loading" id="board-loading" hidden>Yükleniyor…</div>
+            </div>
+        </div>
+
+        <div class="board-nav">
+            <button type="button" class="btn" id="page-prev" th:if="${isTeacher}" aria-label="Önceki sayfa">◀</button>
+            <span id="page-label" class="small">1 / 1</span>
+            <button type="button" class="btn" id="page-next" th:if="${isTeacher}" aria-label="Sonraki sayfa">▶</button>
+            <button type="button" class="btn" id="page-add" th:if="${isTeacher}">+ Boş sayfa</button>
+            <span class="grow"></span>
+            <span id="doc-name" class="small muted"></span>
+        </div>
+
+        <div class="board-teacher card" th:if="${isTeacher}">
+            <label class="check switch">
+                <input type="checkbox" id="allow-student">
+                <span>Öğrenci de yazıp çizebilsin</span>
+            </label>
+            <div class="doc-actions">
+                <label class="btn">📄 PDF / fotoğraf aç
+                    <input type="file" id="doc-upload" accept=".pdf,image/*" hidden>
+                </label>
+                <select id="doc-choose" th:unless="${boardFiles == null or boardFiles.isEmpty()}">
+                    <option value="">Gönderdiğin dosyalardan seç…</option>
+                    <option th:each="f : ${boardFiles}" th:value="${f.id}" th:text="${f.originalName}">dosya.pdf</option>
+                </select>
+                <button type="button" class="btn" id="doc-close" hidden>Belgeyi kapat</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Görüntü ve mesajlar -->
+    <aside class="live-side">
+        <div class="video-wrap" id="video-wrap" th:if="${videoEnabled}">
+            <div class="video-size-bar" role="group" aria-label="Görüntü boyutu">
+                <span class="small">🎥 Görüntü</span>
+                <span class="grow"></span>
+                <button type="button" class="tool" id="video-smaller" title="Küçült" aria-label="Görüntüyü küçült">➖</button>
+                <button type="button" class="tool" id="video-bigger" title="Büyüt" aria-label="Görüntüyü büyüt">➕</button>
+                <button type="button" class="tool video-max-btn" id="video-max" title="Tam ekran">⛶ <span>Tam ekran</span></button>
+            </div>
+            <div id="video" class="video-frame live-video"
+                 th:attr="data-domain=${videoDomain}, data-room=${videoRoom}, data-jwt=${jwt}, data-name=${me.fullName},
+                          data-back=@{${backUrl}}">
+                <div class="video-placeholder" data-video-error hidden>
+                    <p>Görüntülü ders yüklenemedi.</p>
+                    <p class="small muted">İnternet bağlantını kontrol edip sayfayı yenile.</p>
+                </div>
+            </div>
+            <!-- Kendi düğmelerimiz (8x8'in küçük düğmeleri gizli) -->
+            <div class="video-controls" id="video-controls">
+                <button type="button" class="vc" id="vc-mic" th:if="${isTeacher}" disabled><span class="vc-i">🎤</span><span class="vc-t">Mikrofon</span></button>
+                <button type="button" class="vc" id="vc-cam" disabled><span class="vc-i">📷</span><span class="vc-t">Kamera</span></button>
+                <button type="button" class="vc vc-desktop" id="vc-share" disabled><span class="vc-i">🖥️</span><span class="vc-t">Ekran paylaş</span></button>
+                <button type="button" class="vc" id="vc-hand" th:unless="${isTeacher}"><span class="vc-i">✋</span><span class="vc-t">El kaldır</span></button>
+                <a class="vc vc-leave" id="vc-leave" th:href="@{${backUrl}}"><span class="vc-i">🚪</span><span class="vc-t">Dersten çık</span></a>
+            </div>
+            <div class="voice-panel" th:if="${isTeacher}">
+                <p class="hand-alert" id="hand-alert" hidden>✋ <strong th:text="${other.fullName}">Öğrenci</strong> söz istiyor</p>
+                <button type="button" class="btn" id="student-voice">🔇 Öğrenciyi sessize al</button>
+                <p class="small muted" id="voice-note">Öğrencinin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.</p>
+            </div>
+            <p class="video-msg small" id="video-msg" role="alert" hidden></p>
+            <p class="voice-status small" id="voice-status" th:unless="${isTeacher}" hidden></p>
+        </div>
+        <p class="live-novideo small muted" th:unless="${videoEnabled}">🎥 Görüntü ve ses şu an kapalı.
+            Tahtada birlikte çalışıp aşağıdan yazışabilirsiniz.</p>
+
+        <div class="live-chat">
+            <h2 class="h4">💬 Mesajlar</h2>
+            <div class="chat-list" id="chat-list" aria-live="polite">
+                <p class="muted small" id="chat-empty">Mikrofon yoksa buradan yazışabilirsiniz.</p>
+            </div>
+            <form id="chat-form" class="chat-form" autocomplete="off">
+                <input type="text" id="chat-input" maxlength="1000" placeholder="Mesaj yaz…" required>
+                <button type="submit" class="btn btn-primary">Gönder</button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="live-ended" id="live-ended" hidden>
+        <div class="card">
+            <h2>Ders bitti</h2>
+            <p class="muted">Öğretmen dersi bitirdi.</p>
+            <a class="btn btn-primary" th:href="@{${backUrl}}">Geri dön</a>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+<script th:src="@{/js/board.js}" defer></script>
+<script th:if="${videoEnabled}" th:src="${videoScript}"></script>
+<script th:if="${videoEnabled}" th:src="@{/js/video.js}"></script>
+</body>
+</html>

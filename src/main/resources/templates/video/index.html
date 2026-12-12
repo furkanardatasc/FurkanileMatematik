@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Canlı ders')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>🎥 Canlı ders</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <p class="alert alert-warning" th:unless="${videoEnabled}">Görüntülü ders sunucusu henüz kurulmadı.
+        Kodla katılma çalışır ama görüntü açılmaz.</p>
+
+    <section class="card" th:unless="${activeLessons.isEmpty()}">
+        <h2 class="h3" style="margin-top:0">Şu an açık dersler</h2>
+        <ul class="list plain">
+            <li th:each="l : ${activeLessons}">
+                <div class="grow">
+                    <strong th:text="${l.isTeacher(me.id)} ? ${l.student.fullName} : ${l.teacher.fullName}">Ad</strong>
+                    <div class="muted small" th:text="'Kod ' + ${l.codeLabel} + ' · ' + ${l.startedAtLabel} + ' başladı'">Kod</div>
+                </div>
+                <a class="btn btn-primary" th:href="@{/goruntulu/{c}(c=${l.code})}">Katıl</a>
+            </li>
+        </ul>
+    </section>
+
+    <form th:action="@{/goruntulu/katil}" method="post" class="form card">
+        <label>Ders kodu
+            <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"
+                   pattern="[0-9 ]{6,7}" placeholder="482 913" class="code-input" required>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Derse katıl</button>
+    </form>
+
+    <p class="muted small" th:if="${me.teacher}">Ders başlatmak için <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a>
+        → öğrenci → <strong>🎥 Görüntülü ders başlat</strong>. Öğrenciye bildirim ve kod gider.</p>
+    <p class="muted small" th:if="${me.student}">Öğretmenin dersi başlatınca telefonuna bildirim gelir; dokunman yeterli.
+        Bildirim gelmediyse öğretmeninin verdiği kodu buraya yaz.</p>
+</main>
+</body>
+</html>

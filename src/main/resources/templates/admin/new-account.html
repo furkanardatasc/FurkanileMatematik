@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Yeni hesap · Yönetim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Yönetim</h1>
+    <div th:replace="~{fragments/layout :: adminTabs(${tab})}"></div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <form th:action="@{/yonetim/yeni}" method="post" class="form card new-account-form" data-once>
+        <div class="segmented">
+            <label><input type="radio" name="role" value="STUDENT" checked><span>Öğrenci</span></label>
+            <label><input type="radio" name="role" value="TEACHER"><span>Öğretmen</span></label>
+        </div>
+        <label>Ad soyad
+            <input type="text" name="fullName" maxlength="100" required autofocus placeholder="Ayşe Yılmaz">
+        </label>
+        <label>Kullanıcı adı <span class="muted small">(boş bırakırsan addan üretilir, ör. ayse.yilmaz)</span>
+            <input type="text" name="username" maxlength="30" pattern="[A-Za-z0-9._\-çğıöşüÇĞİÖŞÜ]{3,30}"
+                   autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ayse.yilmaz">
+        </label>
+        <div class="student-only">
+            <label>Sınıfı
+                <select name="gradeLevel">
+                    <option value="">Seç</option>
+                    <option th:each="g : ${grades}" th:value="${g.key}" th:text="${g.value}">8. sınıf</option>
+                </select>
+            </label>
+            <fieldset class="teacher-picks">
+                <legend class="small">Öğretmeni</legend>
+                <label class="check" th:each="t : ${teachers}">
+                    <input type="checkbox" name="teacherIds" th:value="${t.id}" th:checked="${t.id == meId}">
+                    <span th:text="${t.fullName}">Öğretmen</span>
+                </label>
+            </fieldset>
+            <label class="check">
+                <input type="checkbox" name="adult" value="true">
+                <span>18 yaşında ya da büyük <span class="muted">(veli onayı gerekmez)</span></span>
+            </label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Açılıyor…">Hesabı aç</button>
+        <p class="small muted" style="margin:0">Geçici bir şifre üretilir ve bir sonraki ekranda <strong>sadece bir kez</strong>
+            gösterilir. Öğrenci ilk girişte kendi şifresini belirler ve aydınlatma metnini onaylar.
+            18 yaşından küçükse yapay zeka, velisi davet linkiyle katılıp onay verene kadar kapalı kalır.</p>
+    </form>
+</main>
+</body>
+</html>

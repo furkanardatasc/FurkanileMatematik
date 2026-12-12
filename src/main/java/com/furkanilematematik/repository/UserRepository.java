@@ -30,6 +30,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByRoleAndStatusOrderByCreatedAtAsc(Role role, UserStatus status);
 
+    List<User> findByRoleOrderByFullNameAsc(Role role);
+
     @Query("select s from User s join s.teachers t where t.id = :teacherId order by s.fullName")
     List<User> findStudentsOf(@Param("teacherId") Long teacherId);
 

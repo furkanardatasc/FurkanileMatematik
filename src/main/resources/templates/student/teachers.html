@@ -10,7 +10,11 @@
     <ul class="list card" th:unless="${teachers.isEmpty()}">
         <li th:each="t : ${teachers}">
             <span class="avatar" th:text="${#strings.substring(t.fullName, 0, 1)}">A</span>
-            <span th:text="${t.fullName}">Öğretmen</span>
+            <span class="grow" th:text="${t.fullName}">Öğretmen</span>
+            <form th:action="@{/ogrenci/ogretmenlerim/{id}/ayril(id=${t.id})}" method="post" class="inline"
+                  th:attr="data-confirm=${t.fullName} + ' öğretmenin olmaktan çıkarılsın mı? Haftalık derslerin de biter.'">
+                <button type="submit" class="btn btn-danger">Ayrıl</button>
+            </form>
         </li>
     </ul>
     <p class="muted" th:if="${teachers.isEmpty()}">Henüz bir öğretmene bağlı değilsin.</p>

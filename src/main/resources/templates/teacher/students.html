@@ -6,6 +6,9 @@
 <main class="container narrow">
     <h1>Öğrencilerim</h1>
     <div th:replace="~{fragments/layout :: flash}"></div>
+    <p class="alert alert-warning" th:if="${pendingPayments > 0}"
+       th:text="'💳 ' + ${pendingPayments} + ' ödeme bildirimi onayını bekliyor. Öğrencinin adına dokun.'">
+        💳 1 ödeme bildirimi onayını bekliyor</p>
 
     <section class="card invite">
         <p class="muted small">Davet kodun</p>
@@ -33,10 +36,34 @@
             <div class="right small">
                 <span class="badge badge-waiting" th:if="${row.waiting > 0}" th:text="${row.waiting} + ' bekliyor'">1 bekliyor</span>
                 <div class="muted" th:text="${row.total} + ' soru'">5 soru</div>
+                <span class="badge badge-waiting" th:if="${row.pendingPayments > 0}">💳 bildirim</span>
+                <span class="badge badge-debt" th:if="${row.account.inDebt}" th:text="${row.account.balanceLabel}">750 ₺</span>
             </div>
         </li>
     </ul>
     <p class="muted" th:if="${rows.isEmpty()}">Henüz öğrencin yok. Yukarıdaki linki öğrencilerine gönder.</p>
+
+    <!-- Velilerin göreceği ödeme bilgileri -->
+    <details class="card" id="odeme-bilgileri">
+        <summary><strong>💰 Ödeme bilgilerim</strong>
+            <span class="muted small" th:text="${teacher.iban != null} ? '· IBAN kayıtlı' : '· IBAN girilmedi'">· IBAN girilmedi</span>
+        </summary>
+        <form th:action="@{/ogretmen/odeme-bilgileri}" method="post" class="form">
+            <label>IBAN <span class="muted small">(velinin ödeme ekranında “Kopyala” butonuyla görünür)</span>
+                <input type="text" name="iban" th:value="${teacher.ibanLabel}" maxlength="42" autocomplete="off"
+                       placeholder="TR00 0000 0000 0000 0000 0000 00">
+            </label>
+            <label>Alıcı adı
+                <input type="text" name="ibanHolder" th:value="${teacher.ibanHolder}" maxlength="100" placeholder="Ad Soyad">
+            </label>
+            <label class="check">
+                <input type="checkbox" name="reminders" value="true" th:checked="${teacher.paymentReminders}">
+                <span>Ay sonunda borcu olan velilere kibar bir hatırlatma gönder</span>
+            </label>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+            <p class="small muted" style="margin:0">Borç etiketleri sadece sende görünür; öğrenciler görmez.</p>
+        </form>
+    </details>
 </main>
 </body>
 </html>

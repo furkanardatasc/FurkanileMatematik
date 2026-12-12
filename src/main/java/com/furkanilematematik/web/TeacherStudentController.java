@@ -1,13 +1,16 @@
 package com.furkanilematematik.web;
 
 import com.furkanilematematik.domain.LessonSession;
+import com.furkanilematematik.domain.Payment;
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.LessonSessionService;
 import com.furkanilematematik.service.ParentMessageService;
 import com.furkanilematematik.service.ParentService;
+import com.furkanilematematik.service.PaymentService;
 import com.furkanilematematik.service.ReviewService;
 import com.furkanilematematik.service.UserService;
+import com.furkanilematematik.service.VideoLessonService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,14 +38,19 @@ public class TeacherStudentController {
     private final ParentService parents;
     private final LessonSessionService lessons;
     private final ParentMessageService messages;
+    private final PaymentService payments;
+    private final VideoLessonService videoLessons;
 
     public TeacherStudentController(UserService userService, ReviewService reviews, ParentService parents,
-                                    LessonSessionService lessons, ParentMessageService messages) {
+                                    LessonSessionService lessons, ParentMessageService messages,
+                                    PaymentService payments, VideoLessonService videoLessons) {
         this.userService = userService;
         this.reviews = reviews;
         this.parents = parents;
         this.lessons = lessons;
         this.messages = messages;
+        this.payments = payments;
+        this.videoLessons = videoLessons;
     }
 
     @GetMapping("/ogrenciler/{id}")
@@ -57,6 +65,8 @@ public class TeacherStudentController {
         model.addAttribute("parentInviteCode", parentCode);
         model.addAttribute("parentInviteLink", inviteLink(parentCode));
         model.addAttribute("account", lessons.account(me.getId(), studentId));
+        model.addAttribute("activeVideo", videoLessons.activeFor(me.getId()).stream()
+                .filter(v -> v.getStudent().getId().equals(studentId)).findFirst().orElse(null));
         return "teacher/student-detail";
     }
 
@@ -73,7 +83,7 @@ public class TeacherStudentController {
                              @RequestParam(name = "amount") BigDecimal amount,
                              @RequestParam(name = "paidOn", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn,
                              @RequestParam(name = "note", required = false) String note, RedirectAttributes redirect) {
-        lessons.addPayment(me.getId(), studentId, amount, paidOn, note);
+        payments.addPayment(me.getId(), studentId, amount, paidOn, note);
         redirect.addFlashAttribute("basari", "Ödeme kaydedildi. Veliye bildirim gitti.");
         return "redirect:/ogretmen/ogrenciler/" + studentId + "#odeme";
     }
@@ -81,15 +91,45 @@ public class TeacherStudentController {
     @PostMapping("/odemeler/{id}/sil")
     public String deletePayment(@AuthenticationPrincipal AppUserDetails me, @PathVariable("id") Long paymentId,
                                 @RequestParam(name = "studentId") Long studentId) {
-        lessons.deletePayment(paymentId, me.getId());
+        payments.deletePayment(paymentId, me.getId());
         return "redirect:/ogretmen/ogrenciler/" + studentId + "#odeme";
+    }
+
+    @PostMapping("/odemeler/{id}/onayla")
+    public String confirmPayment(@AuthenticationPrincipal AppUserDetails me, @PathVariable("id") Long paymentId,
+                                 RedirectAttributes redirect) {
+        Payment payment = payments.confirm(paymentId, me.getId());
+        redirect.addFlashAttribute("basari", payment.getAmountLabel() + " ödeme onaylandı. Veliye bildirim gitti.");
+        return "redirect:/ogretmen/ogrenciler/" + payment.getStudent().getId() + "#odeme";
+    }
+
+    @PostMapping("/odemeler/{id}/reddet")
+    public String rejectPayment(@AuthenticationPrincipal AppUserDetails me, @PathVariable("id") Long paymentId,
+                                @RequestParam(name = "reason", required = false) String reason,
+                                RedirectAttributes redirect) {
+        Payment payment = payments.reject(paymentId, me.getId(), reason);
+        redirect.addFlashAttribute("basari", "Bildirim reddedildi. Veliye haber verildi.");
+        return "redirect:/ogretmen/ogrenciler/" + payment.getStudent().getId() + "#odeme";
+    }
+
+    /** IBAN ve ay sonu hatırlatması (Öğrencilerim sayfasından). */
+    @PostMapping("/odeme-bilgileri")
+    public String paymentSettings(@AuthenticationPrincipal AppUserDetails me,
+                                  @RequestParam(name = "iban", required = false) String iban,
+                                  @RequestParam(name = "ibanHolder", required = false) String ibanHolder,
+                                  @RequestParam(name = "reminders", defaultValue = "false") boolean reminders,
+                                  RedirectAttributes redirect) {
+        payments.updateSettings(me.getId(), iban, ibanHolder, reminders);
+        redirect.addFlashAttribute("basari", "Ödeme bilgilerin kaydedildi.");
+        return "redirect:/ogretmen/ogrenciler#odeme-bilgileri";
     }
 
     // ---------- Ders notu ----------
 
     @GetMapping("/dersler/oturum/{id}")
     public String sessionForm(@AuthenticationPrincipal AppUserDetails me, @PathVariable("id") Long sessionId, Model model) {
-        model.addAttribute("session", lessons.teacherSession(sessionId, me.getId()));
+        // "session" adı kullanılamaz: Thymeleaf'de ${session} tarayıcı oturumunu (HttpSession) gösterir
+        model.addAttribute("lesson", lessons.teacherSession(sessionId, me.getId()));
         return "teacher/session";
     }
 

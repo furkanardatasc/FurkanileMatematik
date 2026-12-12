@@ -4,10 +4,11 @@
 <body>
 <header th:replace="~{fragments/layout :: nav}"></header>
 <main class="container narrow">
-    <h1>Öğretmen hesapları</h1>
+    <h1>Yönetim</h1>
+    <div th:replace="~{fragments/layout :: adminTabs(${tab})}"></div>
     <div th:replace="~{fragments/layout :: flash}"></div>
 
-    <h2 class="h3">Onay bekleyenler</h2>
+    <h2 class="h3">Onay bekleyen öğretmenler</h2>
     <ul class="list card" th:unless="${pending.isEmpty()}">
         <li th:each="t : ${pending}">
             <div class="grow">
@@ -29,14 +30,22 @@
     <ul class="list card">
         <li th:each="t : ${active}">
             <div class="grow">
-                <div>
-                    <span th:text="${t.fullName}">Ad</span>
-                    <span class="badge" th:if="${t.admin}">Yönetici</span>
-                </div>
+                <a class="plain-link" th:href="@{/yonetim/kullanici/{id}(id=${t.id})}" th:text="${t.fullName}">Ad</a>
+                <span class="badge" th:if="${t.admin}">Yönetici</span>
                 <div class="muted small" th:text="${t.email}">e-posta</div>
             </div>
         </li>
     </ul>
+
+    <th:block th:unless="${disabled.isEmpty()}">
+        <h2 class="h3">Dondurulmuş öğretmenler</h2>
+        <ul class="list card">
+            <li th:each="t : ${disabled}">
+                <a class="plain-link grow" th:href="@{/yonetim/kullanici/{id}(id=${t.id})}" th:text="${t.fullName}">Ad</a>
+                <span class="badge badge-muted">Donduruldu</span>
+            </li>
+        </ul>
+    </th:block>
 </main>
 </body>
 </html>

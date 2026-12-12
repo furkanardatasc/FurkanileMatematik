@@ -47,7 +47,7 @@
         input.addEventListener('change', function () {
             var file = input.files[0];
             var preview = input.dataset.preview && document.getElementById(input.dataset.preview);
-            if (!file) {
+            if (!file || file.type === 'application/pdf') { // PDF dekont olduğu gibi gönderilir
                 if (preview) preview.hidden = true;
                 return;
             }
@@ -82,25 +82,52 @@
         });
     });
 
+    // data-select-all="ad": aynı formda name="ad" olan bütün kutuları işaretler / kaldırır
+    document.querySelectorAll('input[data-select-all]').forEach(function (all) {
+        var boxes = Array.prototype.slice.call(
+            all.form.querySelectorAll('input[type=checkbox][name="' + all.dataset.selectAll + '"]'));
+        var sync = function () { all.checked = boxes.length > 0 && boxes.every(function (b) { return b.checked; }); };
+        all.addEventListener('change', function () {
+            boxes.forEach(function (b) { b.checked = all.checked; });
+        });
+        boxes.forEach(function (b) { b.addEventListener('change', sync); });
+        sync();
+    });
+
     document.querySelectorAll('select[data-autosubmit]').forEach(function (select) {
         select.addEventListener('change', function () { select.form.submit(); });
     });
 
-    document.querySelectorAll('[data-copy]').forEach(function (button) {
+    // data-copy: bir input'un değerini, data-copy-value: doğrudan verilen metni kopyalar
+    document.querySelectorAll('[data-copy], [data-copy-value]').forEach(function (button) {
         button.addEventListener('click', function () {
-            var field = document.getElementById(button.dataset.copy);
+            var field = button.dataset.copy && document.getElementById(button.dataset.copy);
+            var text = button.dataset.copyValue || field.value;
             var done = function () {
                 var original = button.textContent;
                 button.textContent = 'Kopyalandı ✓';
                 setTimeout(function () { button.textContent = original; }, 1500);
             };
             if (navigator.clipboard) {
-                navigator.clipboard.writeText(field.value).then(done);
+                navigator.clipboard.writeText(text).then(done);
             } else {
-                field.select();
+                var temp = field || document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text }));
+                temp.select();
                 document.execCommand('copy');
+                if (temp !== field) temp.remove();
                 done();
             }
+        });
+    });
+
+    // Listede arama: <input data-filter="#liste"> yazdıkça data-filter-text'i tutmayan satırları gizler
+    document.querySelectorAll('input[data-filter]').forEach(function (input) {
+        var fold = function (s) { return s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i'); };
+        input.addEventListener('input', function () {
+            var query = fold(input.value.trim());
+            document.querySelectorAll(input.dataset.filter + ' [data-filter-text]').forEach(function (row) {
+                row.hidden = query !== '' && fold(row.dataset.filterText).indexOf(query) === -1;
+            });
         });
     });
 
@@ -110,8 +137,9 @@
     }
 
     // Mesajlardaki $x^2$ gibi formülleri göster
-    if (window.renderMathInElement) {
-        document.querySelectorAll('.math').forEach(function (el) {
+    function renderMath(root) {
+        if (!window.renderMathInElement) return;
+        root.querySelectorAll('.math').forEach(function (el) {
             window.renderMathInElement(el, {
                 delimiters: [
                     { left: '$$', right: '$$', display: true },
@@ -120,6 +148,44 @@
                 throwOnError: false
             });
         });
+    }
+    renderMath(document);
+
+    // ---------- Canlı güncelleme ----------
+    // id'si ve data-live-key'i olan [data-live] alanları, sayfa arka planda yeniden alınarak güncellenir
+    // (yeni mesaj, bildirim sayısı). Formlara dokunulmaz, yazılan mesaj kaybolmaz.
+    // Sohbet sayfalarında (data-live="hizli") 5 sn'de bir, diğer sayfalarda 30 sn'de bir; sekme gizliyken hiç.
+    var liveAreas = Array.prototype.slice.call(document.querySelectorAll('[data-live][id]'));
+    if (liveAreas.length && window.fetch && window.DOMParser) {
+        var fast = liveAreas.some(function (el) { return el.dataset.live === 'hizli'; });
+        var busy = false;
+        var refreshLive = function () {
+            if (busy || document.hidden) return;
+            busy = true;
+            fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' })
+                .then(function (response) {
+                    return response.ok && !response.redirected ? response.text() : null;
+                })
+                .then(function (html) {
+                    if (!html) return;
+                    var fresh = new DOMParser().parseFromString(html, 'text/html');
+                    liveAreas.forEach(function (el) {
+                        var updated = fresh.getElementById(el.id);
+                        if (!updated || updated.dataset.liveKey === el.dataset.liveKey) return;
+                        var nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 200;
+                        el.innerHTML = updated.innerHTML;
+                        el.dataset.liveKey = updated.dataset.liveKey;
+                        renderMath(el);
+                        if (el.dataset.live === 'hizli' && nearBottom) {
+                            el.lastElementChild && el.lastElementChild.scrollIntoView({ block: 'end', behavior: 'smooth' });
+                        }
+                    });
+                })
+                .catch(function () { /* bağlantı yoksa sonraki denemede */ })
+                .then(function () { busy = false; });
+        };
+        setInterval(refreshLive, fast ? 5000 : 30000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshLive(); });
     }
 
     // ---------- Telefon bildirimleri (Web Push) ----------

@@ -106,7 +106,13 @@
                 <a class="vc vc-leave" id="vc-leave" th:href="@{${backUrl}}"><span class="vc-i">🚪</span><span class="vc-t">Dersten çık</span></a>
             </div>
             <div class="voice-panel" th:if="${isTeacher}">
-                <p class="hand-alert" id="hand-alert" hidden>✋ <strong th:text="${other.fullName}">Öğrenci</strong> söz istiyor</p>
+                <div class="hand-alert" id="hand-alert" hidden>
+                    <span>✋ <strong th:text="${other.fullName}">Öğrenci</strong> söz istiyor</span>
+                    <span class="hand-actions">
+                        <button type="button" class="btn btn-primary" id="hand-give">✅ Söz ver</button>
+                        <button type="button" class="btn" id="hand-dismiss">✖ Kapat</button>
+                    </span>
+                </div>
                 <button type="button" class="btn" id="student-voice">🔇 Öğrenciyi sessize al</button>
                 <p class="small muted" id="voice-note">Öğrencinin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.</p>
             </div>

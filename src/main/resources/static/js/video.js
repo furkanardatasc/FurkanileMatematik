@@ -23,6 +23,7 @@
         userInfo: { displayName: box.dataset.name },
         configOverwrite: {
             prejoinConfig: { enabled: false },
+            disableSelfView: false,
             // Telefonda "Jitsi uygulamasını indir" sayfası çıkmasın, tarayıcıda açılsın
             disableDeepLinking: true,
             startWithAudioMuted: false,

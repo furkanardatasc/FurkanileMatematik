@@ -221,16 +221,23 @@
         if (!doc) { renderPage(); return; }
         var url = base + '/belge?v=' + doc.v;
         loading.hidden = false;
+        watchDocLoad(key, url);
         if (doc.kind === 'pdf') {
+            docStage = 'pdfjs-bekleniyor';
             whenPdfJs(function (pdfjs) {
+                docStage = 'pdf-indiriliyor';
                 pdfjs.getDocument({ url: url, withCredentials: true }).promise.then(function (pdf) {
                     if (loadedDocKey !== key) return;
+                    docStage = 'sayfa-ciziliyor';
                     pdfDoc = pdf;
                     if (isTeacher && pdf.numPages !== pageCount) {
                         post('/sayfa-sayisi', { page: pdf.numPages }).catch(showError);
                     }
                     renderPage();
-                }, function () { showError(new Error('PDF açılamadı.')); loading.hidden = true; });
+                }, function (error) {
+                    reportDoc('belgeHata', 'pdf: ' + (error && (error.name + ' ' + error.message)));
+                    showError(new Error('PDF açılamadı.')); loading.hidden = true;
+                });
             });
         } else {
             var img = new Image();
@@ -239,8 +246,47 @@
                 docImage = img;
                 renderPage();
             };
-            img.onerror = function () { showError(new Error('Fotoğraf açılamadı.')); loading.hidden = true; };
+            img.onerror = function () { reportDoc('belgeHata', 'foto'); showError(new Error('Fotoğraf açılamadı.')); loading.hidden = true; };
             img.src = url;
+        }
+    }
+
+    // Belge yüklenirken sorun olursa sunucu kaydına not düşer (cihaz bilgisiyle), yavaşsa ayrı açma bağlantısı gösterir.
+    function reportDoc(event, detail) {
+        var headers = { 'Content-Type': 'application/json' };
+        if (csrfHeader && csrfToken) headers[csrfHeader] = csrfToken;
+        fetch(base + '/tani', { method: 'POST', credentials: 'same-origin', headers: headers,
+            body: JSON.stringify({ event: event, detail: deviceName() + ' ' + String(detail || '').slice(0, 200) })
+        }).catch(function () {});
+    }
+    function deviceName() {
+        var m = navigator.userAgent.match(/iPhone OS [\d_]+|iPad|Android [\d.]+|Windows NT [\d.]+|Mac OS X [\d_]+/);
+        return (m ? m[0] : 'cihaz?') + (/CriOS|Chrome/.test(navigator.userAgent) ? ' Chrome' : / Safari\//.test(navigator.userAgent) ? ' Safari' : '');
+    }
+    var docStage = '';
+    var docStarted = 0;
+    function watchDocLoad(key, url) {
+        docStarted = Date.now();
+        clearTimeout(watchDocLoad.timer);
+        loading.textContent = 'Yükleniyor…';
+        watchDocLoad.timer = setTimeout(function () {
+            if (loadedDocKey !== key || loading.hidden) return;
+            reportDoc('belgeYavas', 'asama=' + docStage + ' pdfjs=' + !!window.pdfjsLib);
+            loading.textContent = 'Yükleniyor… Görünmüyorsa: ';
+            var link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = 'belgeyi ayrı sayfada aç';
+            loading.appendChild(link);
+        }, 15000);
+    }
+    function docShown() {
+        loading.hidden = true;
+        clearTimeout(watchDocLoad.timer);
+        if (docStarted && !isTeacher) {
+            reportDoc('belgeAcildi', 'sure=' + Math.round((Date.now() - docStarted) / 1000) + 'sn');
+            docStarted = 0;
         }
     }
 
@@ -279,12 +325,17 @@
                 bgCtx.fillStyle = '#fff';
                 bgCtx.fillRect(0, 0, bg.width, bg.height);
                 pdfTask = pdfPage.render({ canvasContext: bgCtx, viewport: pdfPage.getViewport({ scale: scale }) });
-                pdfTask.promise.then(function () { loading.hidden = true; }, function () {});
+                pdfTask.promise.then(docShown, function (error) {
+                    if (error && error.name === 'RenderingCancelledException') return; // yenisi çiziliyor
+                    reportDoc('belgeHata', 'cizim: ' + (error && (error.name + ' ' + error.message)));
+                    showError(new Error('Sayfa çizilemedi. Sayfayı yenile.'));
+                    loading.hidden = true;
+                });
             } else if (docImage) {
                 bgCtx.fillStyle = '#fff';
                 bgCtx.fillRect(0, 0, bg.width, bg.height);
                 bgCtx.drawImage(docImage, 0, 0, bg.width, bg.height);
-                loading.hidden = true;
+                docShown();
             } else {
                 drawGrid();
                 loading.hidden = !doc;
@@ -294,7 +345,7 @@
     }
 
     function sizeCanvases() {
-        var dpr = window.devicePixelRatio || 1;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
         var maxW = stage.clientWidth;
         var maxH = Math.max(240, window.innerHeight - 190);
         var w = maxW;
@@ -569,6 +620,8 @@
     var handAlert = document.getElementById('hand-alert');
     var voiceStatus = document.getElementById('voice-status');
     var voiceBtn = document.getElementById('student-voice');
+    var handGive = document.getElementById('hand-give');
+    var handDismiss = document.getElementById('hand-dismiss');
     var handUp = false;
     var studentMuted = false;
 
@@ -596,7 +649,7 @@
         if (on) showHand(false);
         showVoice(!on);
         if (isTeacher || !voiceStatus || !announce) return;
-        voiceStatus.textContent = on ? '🔊 Öğretmenin mikrofonunu açtı, konuşabilirsin.'
+        voiceStatus.textContent = on ? '🔊 Söz sende, konuşabilirsin.'
             : '🔇 Öğretmenin seni sessize aldı. Konuşmak istersen ✋ El kaldır\'a bas.';
         voiceStatus.hidden = false;
         clearTimeout(applyVoice.timer);
@@ -616,12 +669,29 @@
         }).catch(showError).then(function () { voiceBtn.disabled = false; });
     });
 
+    // Öğretmen: el kaldırınca "Söz ver" (öğrenciye haber gider, sessizdeyse sesi açılır) ya da "Kapat"
+    if (handGive) handGive.addEventListener('click', function () {
+        handGive.disabled = true;
+        post('/soz', { on: true }).then(function () { applyVoice(true, false); })
+            .catch(showError).then(function () { handGive.disabled = false; });
+    });
+    if (handDismiss) handDismiss.addEventListener('click', function () {
+        showHand(false);
+        post('/el', { up: false }).catch(function (error) { showHand(true); showError(error); });
+    });
+
     // ---------- Başlat ----------
 
     var resizeTimer = null;
+    var lastSize = { w: window.innerWidth, h: window.innerHeight };
     window.addEventListener('resize', function () {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(renderPage, 150);
+        resizeTimer = setTimeout(function () {
+            var w = window.innerWidth, h = window.innerHeight;
+            if (w === lastSize.w && Math.abs(h - lastSize.h) < 120) return;
+            lastSize = { w: w, h: h };
+            renderPage();
+        }, 250);
     });
 
     load().then(poll).catch(function () {

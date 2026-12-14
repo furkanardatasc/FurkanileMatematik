@@ -51,6 +51,7 @@
                 <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a>
                 <a th:href="@{/dosyalar}">Dosyalar</a>
                 <a th:href="@{/goruntulu}">Canlı ders</a>
+                <a th:unless="${me.admin}" th:href="@{/ogretmen/uyelik}">Üyelik</a>
                 <a th:if="${me.admin}" th:href="@{/yonetim}">Yönetim</a>
             </th:block>
             <a th:href="@{/hesap}" aria-label="Hesabım" title="Hesabım">👤</a>
@@ -66,6 +67,7 @@
     <a th:if="${waitingVideoLesson != null}" class="video-banner"
        th:href="@{/goruntulu/{c}(c=${waitingVideoLesson.code})}"
        th:text="'🎥 ' + ${waitingVideoLesson.teacher.fullName} + ' seni derse çağırıyor · Katıl'">🎥 Katıl</a>
+    <a th:if="${subscriptionReminder}" class="video-banner subscription-banner" th:href="@{/ogretmen/uyelik}">🧾 Bu ayın üyelik ücreti henüz ödenmedi · Öde</a>
 </header>
 
 <!-- Yönetim paneli sekmeleri -->
@@ -73,6 +75,7 @@
 <div th:fragment="adminTabs(tab)" class="tabs" role="navigation">
     <a th:href="@{/yonetim/ogrenciler}" th:classappend="${tab == 'ogrenciler'} ? 'active'">Öğrenciler</a>
     <a th:href="@{/yonetim}" th:classappend="${tab == 'ogretmenler'} ? 'active'">Öğretmenler</a>
+    <a th:href="@{/yonetim/uyelikler}" th:classappend="${tab == 'uyelikler'} ? 'active'">Üyelikler</a>
     <a th:href="@{/yonetim/yeni}" th:classappend="${tab == 'yeni'} ? 'active'">+ Yeni hesap</a>
 </div>
 

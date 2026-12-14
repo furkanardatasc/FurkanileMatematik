@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('E-postanı doğrula')}"></head>
+<body class="auth-page">
+<main class="auth">
+    <div class="auth-brand">
+        <span class="brand-mark big">π</span>
+        <h1>E-postanı doğrula</h1>
+        <p class="muted"><strong th:text="${me.email}">ali@ornek.com</strong> adresine 6 haneli bir kod gönderdik.</p>
+    </div>
+
+    <div class="card">
+        <div th:replace="~{fragments/layout :: flash}"></div>
+        <form th:action="@{/dogrula}" method="post" class="form" data-once>
+            <label>Kod
+                <input type="text" name="code" class="code-input" inputmode="numeric" pattern="[0-9 ]{6,7}"
+                       maxlength="7" autocomplete="one-time-code" placeholder="123456" required autofocus>
+                <small class="muted">Kod 15 dakika geçerli. Gelmediyse gereksiz (spam) klasörüne de bak.</small>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block" data-busy-text="Kontrol ediliyor…">Doğrula</button>
+        </form>
+    </div>
+
+    <form th:action="@{/dogrula/tekrar-gonder}" method="post" class="center" data-once>
+        <p class="small muted" th:if="${resendWait > 0}"
+           th:text="'Yeni kodu ' + ${resendWait} + ' saniye sonra isteyebilirsin.'">Yeni kodu 60 saniye sonra isteyebilirsin.</p>
+        <button type="submit" class="link-button small">Kodu tekrar gönder</button>
+    </form>
+    <p class="center small muted">Yanlış e-posta mı yazdın? Çıkış yapıp doğru adresle yeniden kayıt olabilirsin.</p>
+    <form th:action="@{/cikis}" method="post" class="center">
+        <button type="submit" class="link-button small">Çıkış</button>
+    </form>
+</main>
+</body>
+</html>

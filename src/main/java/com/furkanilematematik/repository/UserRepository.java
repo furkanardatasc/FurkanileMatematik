@@ -22,6 +22,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByAdminTrue();
 
+    /** İlk yönetici: öğretmen üyelik ödemeleri onun IBAN'ına yapılır. */
+    Optional<User> findFirstByAdminTrueOrderByIdAsc();
+
+    List<User> findByAdminTrue();
+
     boolean existsByParentInviteCode(String parentInviteCode);
 
     Optional<User> findByParentInviteCodeAndRole(String parentInviteCode, Role role);

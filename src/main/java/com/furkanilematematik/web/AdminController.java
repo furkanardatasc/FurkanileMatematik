@@ -2,11 +2,13 @@ package com.furkanilematematik.web;
 
 import com.furkanilematematik.domain.GradeLevels;
 import com.furkanilematematik.domain.Role;
+import com.furkanilematematik.domain.TeacherSubscriptionPayment;
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.domain.UserStatus;
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.AccountService;
 import com.furkanilematematik.service.ParentService;
+import com.furkanilematematik.service.TeacherSubscriptionService;
 import com.furkanilematematik.service.UserService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -19,11 +21,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
  * Yönetim paneli (sadece yönetici): öğretmen başvurularını onaylar, öğrenci/öğretmen hesabı açar
- * (kullanıcı adı + geçici şifre), öğrencilere öğretmen atar, şifre sıfırlar, hesap dondurur.
+ * (kullanıcı adı + geçici şifre), öğrencilere öğretmen atar, şifre sıfırlar, hesap dondurur, öğretmen üyelik
+ * ücretini açıp kapatır ve üyelik ödemelerini onaylar.
  */
 @Controller
 @RequestMapping("/yonetim")
@@ -32,11 +36,14 @@ public class AdminController {
     private final UserService userService;
     private final AccountService accounts;
     private final ParentService parents;
+    private final TeacherSubscriptionService subscriptions;
 
-    public AdminController(UserService userService, AccountService accounts, ParentService parents) {
+    public AdminController(UserService userService, AccountService accounts, ParentService parents,
+                           TeacherSubscriptionService subscriptions) {
         this.userService = userService;
         this.accounts = accounts;
         this.parents = parents;
+        this.subscriptions = subscriptions;
     }
 
     // ---------- Öğretmenler ----------
@@ -144,6 +151,50 @@ public class AdminController {
         redirect.addFlashAttribute("basari", user.getFullName() + (disabled
                 ? " hesabı donduruldu; giriş yapamaz." : " hesabı tekrar açıldı."));
         return "redirect:/yonetim/kullanici/" + id;
+    }
+
+    // ---------- Öğretmen üyelikleri ----------
+
+    @GetMapping("/uyelikler")
+    public String subscriptions(@AuthenticationPrincipal AppUserDetails me, Model model) {
+        model.addAttribute("feeEnabled", subscriptions.isFeeEnabled());
+        model.addAttribute("monthlyFee", subscriptions.monthlyFee());
+        model.addAttribute("feeLabel", subscriptions.feeLabel());
+        model.addAttribute("periodLabel", subscriptions.currentPeriodLabel());
+        model.addAttribute("rows", subscriptions.overview(subscriptions.currentPeriod()));
+        model.addAttribute("pendingReports", subscriptions.pendingReports());
+        model.addAttribute("admin", accounts.get(me.getId()));
+        model.addAttribute("tab", "uyelikler");
+        return "admin/subscriptions";
+    }
+
+    @PostMapping("/uyelikler/ayarlar")
+    public String subscriptionSettings(@RequestParam(name = "enabled", defaultValue = "false") boolean enabled,
+                                       @RequestParam(name = "fee", required = false) BigDecimal fee,
+                                       RedirectAttributes redirect) {
+        subscriptions.updateSettings(enabled, fee);
+        redirect.addFlashAttribute("basari", enabled
+                ? "Öğretmenlerden aylık " + subscriptions.feeLabel() + " ücret alınıyor."
+                : "Ücret alma kapalı. Öğretmenler ücretsiz kullanıyor.");
+        return "redirect:/yonetim/uyelikler";
+    }
+
+    @PostMapping("/uyelikler/{id}/onayla")
+    public String confirmSubscription(@PathVariable("id") Long id, RedirectAttributes redirect) {
+        TeacherSubscriptionPayment payment = subscriptions.confirm(id);
+        redirect.addFlashAttribute("basari", payment.getTeacher().getFullName() + " · " + payment.getPeriodLabel()
+                + " ödemesi onaylandı.");
+        return "redirect:/yonetim/uyelikler";
+    }
+
+    @PostMapping("/uyelikler/{id}/reddet")
+    public String rejectSubscription(@PathVariable("id") Long id,
+                                     @RequestParam(name = "reason", required = false) String reason,
+                                     RedirectAttributes redirect) {
+        TeacherSubscriptionPayment payment = subscriptions.reject(id, reason);
+        redirect.addFlashAttribute("basari", payment.getTeacher().getFullName() + " · " + payment.getPeriodLabel()
+                + " bildirimi reddedildi.");
+        return "redirect:/yonetim/uyelikler";
     }
 
     /** Geçici şifre sadece bu yönlendirmede bir kez gösterilir. */

@@ -35,6 +35,9 @@ services:
       JAAS_APP_ID: ${JAAS_APP_ID:-}
       JAAS_KEY_ID: ${JAAS_KEY_ID:-}
       JAAS_PRIVATE_KEY: ${JAAS_PRIVATE_KEY:-}
+      # E-posta (Gmail). Boşsa kapalı: kayıtta doğrulama atlanır, şifre sıfırlama öğretmene yönlendirir.
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     volumes:
       - uploads:/app/uploads
     expose:

@@ -11,7 +11,7 @@
     <div class="card">
         <div th:replace="~{fragments/layout :: flash}"></div>
 
-        <form th:action="@{/kayit}" th:object="${form}" method="post" class="form register-form" novalidate>
+        <form th:action="@{/kayit}" th:object="${form}" method="post" class="form register-form" novalidate data-once>
             <fieldset class="segmented">
                 <legend class="sr-only">Hesap türü</legend>
                 <label><input type="radio" th:field="*{role}" value="STUDENT"><span>Öğrenciyim</span></label>
@@ -81,7 +81,7 @@
             </label>
             <small class="field-error" th:if="${#fields.hasErrors('privacyAccepted')}" th:errors="*{privacyAccepted}"></small>
 
-            <button type="submit" class="btn btn-primary btn-block">Kayıt ol</button>
+            <button type="submit" class="btn btn-primary btn-block" data-busy-text="Kaydediliyor…">Kayıt ol</button>
         </form>
     </div>
 

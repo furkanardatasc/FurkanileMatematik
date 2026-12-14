@@ -8,6 +8,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import com.furkanilematematik.repository.UserRepository;
+import com.furkanilematematik.service.MailService;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
@@ -25,6 +26,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             AppUserDetailsService userDetailsService, UserRepository users,
+                                            MailService mail,
                                             @Value("${app.remember-me-key}") String rememberMeKey,
                                             Environment environment) throws Exception {
         // Sunucuda varsayılan anahtarla çalışmak "beni hatırla" çerezlerini taklit edilebilir yapar
@@ -33,8 +35,8 @@ public class SecurityConfig {
         }
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/giris", "/kayit", "/gizlilik", "/css/**", "/js/**", "/img/**",
-                                "/manifest.webmanifest", "/sw.js", "/.well-known/**", "/error").permitAll()
+                        .requestMatchers("/giris", "/kayit", "/gizlilik", "/sifremi-unuttum", "/sifremi-unuttum/**",
+                                "/css/**", "/js/**", "/img/**", "/manifest.webmanifest", "/sw.js", "/.well-known/**", "/error").permitAll()
                         .requestMatchers("/yonetim/**").hasRole("ADMIN")
                         .requestMatchers("/ogretmen/**").hasRole("TEACHER")
                         .requestMatchers("/ogrenci/**").hasRole("STUDENT")
@@ -57,8 +59,9 @@ public class SecurityConfig {
                         .userDetailsService(userDetailsService)
                         .rememberMeParameter("beni-hatirla")
                         .tokenValiditySeconds(30 * 24 * 60 * 60))
-                // Dondurulan hesabın oturumunu kapatır, geçici şifreli hesabı şifre belirlemeye yönlendirir
-                .addFilterAfter(new AccountGuardFilter(users), RememberMeAuthenticationFilter.class);
+                // Dondurulan hesabın oturumunu kapatır, geçici şifreli hesabı şifre belirlemeye,
+                // e-postası doğrulanmamış hesabı doğrulama sayfasına yönlendirir
+                .addFilterAfter(new AccountGuardFilter(users, mail), RememberMeAuthenticationFilter.class);
         return http.build();
     }
 }

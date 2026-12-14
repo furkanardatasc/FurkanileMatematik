@@ -107,6 +107,10 @@ public class User {
     @Column(name = "must_change_password", nullable = false)
     private boolean mustChangePassword;
 
+    /** E-postanın koda doğrulandığı an. Kullanıcı adıyla giren hesaplarda boş kalır (e-postaları yok). */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
@@ -135,6 +139,11 @@ public class User {
     /** Giriş adı e-posta değil, yöneticinin verdiği kullanıcı adı mı. */
     public boolean isUsernameLogin() {
         return email != null && !email.contains("@");
+    }
+
+    /** Giriş adı e-posta ve henüz koda doğrulanmadı (kullanıcı adıyla girenler hiç doğrulama görmez). */
+    public boolean isEmailVerificationPending() {
+        return emailVerifiedAt == null && email != null && email.contains("@");
     }
 
     /**
@@ -317,6 +326,14 @@ public class User {
 
     public void setMustChangePassword(boolean mustChangePassword) {
         this.mustChangePassword = mustChangePassword;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public void setEmailVerifiedAt(Instant emailVerifiedAt) {
+        this.emailVerifiedAt = emailVerifiedAt;
     }
 
     public Set<User> getTeachers() {

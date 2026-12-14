@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Üyelik')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Üyelik</h1>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <!-- Ücret alma kapalı -->
+    <div class="card center" th:unless="${feeEnabled}">
+        <div class="empty-icon">🎉</div>
+        <h2 class="h3">Şu an ücretsiz kullanıyorsun.</h2>
+        <p class="muted" style="margin-bottom:0">Bir değişiklik olursa sana buradan haber vereceğiz.</p>
+    </div>
+
+    <th:block th:if="${feeEnabled}">
+        <div class="card">
+            <dl class="answers" style="margin-top:0">
+                <dt>Aylık ücret</dt><dd th:text="${feeLabel}">250 ₺</dd>
+                <dt th:text="${periodLabel}">Aralık 2026</dt>
+                <dd><span class="badge" th:classappend="${status.cssClass}" th:text="${status.label}">Ödemedi</span></dd>
+            </dl>
+            <p class="text-success" style="margin-bottom:0" th:if="${status.name() == 'PAID'}">
+                ✓ Bu ayın ödemesi onaylandı. Teşekkürler!</p>
+            <p class="text-warning" style="margin-bottom:0" th:if="${status.name() == 'PENDING'}">
+                ⏳ Bildirimin yönetici onayı bekliyor.</p>
+        </div>
+
+        <th:block th:if="${status.name() == 'UNPAID'}">
+            <!-- Havale / EFT -->
+            <h2 class="h3">🏦 Havale/EFT ile öde</h2>
+            <div class="card">
+                <th:block th:if="${payee != null}">
+                    <div class="iban-box" style="margin-top:0">
+                        <p class="small muted" style="margin:0 0 .25rem"
+                           th:text="'IBAN' + (${payee.ibanHolder != null} ? ' · ' + ${payee.ibanHolder} : '')">IBAN · Ad Soyad</p>
+                        <div class="iban-row">
+                            <code class="iban-text" th:text="${payee.ibanLabel}">TR33 0006 1005 1978 6457 8413 26</code>
+                            <button type="button" class="btn" th:attr="data-copy-value=${payee.iban}">Kopyala</button>
+                        </div>
+                    </div>
+                    <div class="iban-box">
+                        <p class="small muted" style="margin:0 0 .25rem">Açıklamaya yaz</p>
+                        <div class="iban-row">
+                            <code class="iban-text" th:text="${transferDescription}">Üyelik Aralık 2026 - Ad Soyad</code>
+                            <button type="button" class="btn" th:attr="data-copy-value=${transferDescription}">Kopyala</button>
+                        </div>
+                    </div>
+                    <p class="small" th:text="'Tutar: ' + ${feeLabel}">Tutar: 250 ₺</p>
+
+                    <form th:action="@{/ogretmen/uyelik/odedim}" method="post" enctype="multipart/form-data" class="form"
+                          data-once>
+                        <label class="file-inline">
+                            <input type="file" name="receipt" accept="image/*,application/pdf" data-compress>
+                            <span>📎 Dekont ekle (isteğe bağlı)</span>
+                        </label>
+                        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Ödedim</button>
+                        <p class="small muted" style="margin:0">Yönetici onaylayınca “Ödedi” görünür.</p>
+                    </form>
+                </th:block>
+                <p th:if="${payee == null}" style="margin:0">Ödeme bilgisi henüz girilmedi. Nasıl ödeyeceğini
+                    öğrenmek için yöneticiye yaz.</p>
+            </div>
+
+            <!-- Kartla ödeme: henüz yok. Bu bölüm hiçbir bilgi toplamaz ve hiçbir yere gönderilmez. -->
+            <h2 class="h3">💳 Kartla öde <span class="badge badge-muted">Yakında</span></h2>
+            <div class="card card-soon" aria-disabled="true">
+                <p style="margin-top:0">Kartla ödeme yakında açılacak. Şimdilik havale ile ödeyebilirsin.</p>
+                <fieldset class="form" disabled>
+                    <input type="text" placeholder="Kart üzerindeki ad" aria-label="Kart üzerindeki ad (yakında)" autocomplete="off" disabled>
+                    <input type="text" placeholder="Kart numarası" aria-label="Kart numarası (yakında)" autocomplete="off" disabled>
+                    <div class="row-form" style="margin-top:0">
+                        <input type="text" placeholder="AA/YY" aria-label="Son kullanma (yakında)" autocomplete="off" disabled>
+                        <input type="text" placeholder="CVC" aria-label="CVC (yakında)" autocomplete="off" disabled>
+                    </div>
+                    <button type="button" class="btn btn-block" disabled>Yakında</button>
+                </fieldset>
+            </div>
+        </th:block>
+    </th:block>
+
+    <!-- Geçmiş bildirimler -->
+    <th:block th:unless="${history.isEmpty()}">
+        <h2 class="h3">Ödemelerim</h2>
+        <ul class="list card">
+            <li th:each="p : ${history}">
+                <div class="grow">
+                    <strong th:text="${p.periodLabel}">Aralık 2026</strong>
+                    <span class="muted small" th:text="'· ' + ${p.amountLabel}">· 250 ₺</span>
+                    <a th:if="${p.hasReceipt()}" class="small" th:href="@{/dosya/uyelik-dekont/{id}(id=${p.id})}"
+                       target="_blank" rel="noopener">dekont</a>
+                    <div class="small text-success" th:if="${p.confirmed}">Onaylandı</div>
+                    <div class="small text-warning" th:if="${p.pending}">Onay bekliyor</div>
+                    <div class="small text-danger" th:if="${p.rejected}"
+                         th:text="'Onaylanmadı' + (${p.rejectReason != null} ? ': ' + ${p.rejectReason} : '')">Onaylanmadı</div>
+                </div>
+                <form th:if="${p.pending}" th:action="@{/ogretmen/uyelik/{id}/geri-al(id=${p.id})}" method="post"
+                      class="inline" data-confirm="Bu ödeme bildirimi geri alınsın mı?">
+                    <button type="submit" class="link-button small">Geri al</button>
+                </form>
+            </li>
+        </ul>
+    </th:block>
+</main>
+</body>
+</html>

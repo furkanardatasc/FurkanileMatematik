@@ -182,13 +182,18 @@ public class AccountService {
         setPassword(user, newPassword, repeat);
     }
 
-    private void setPassword(User user, String newPassword, String repeat) {
+    /** Yeni şifre kuralları: 8-72 karakter, iki kez aynı yazılmış. */
+    public static void checkNewPassword(String newPassword, String repeat) {
         if (newPassword == null || newPassword.length() < MIN_PASSWORD || newPassword.length() > 72) {
             throw new BusinessException("Şifre en az " + MIN_PASSWORD + " karakter olmalı.");
         }
         if (!newPassword.equals(repeat)) {
             throw new BusinessException("İki şifre birbirini tutmuyor.");
         }
+    }
+
+    private void setPassword(User user, String newPassword, String repeat) {
+        checkNewPassword(newPassword, repeat);
         if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new BusinessException("Yeni şifre eskisinden farklı olmalı.");
         }

@@ -8,6 +8,7 @@ import com.furkanilematematik.service.CalendarService;
 import com.furkanilematematik.service.GeneratedQuestionService;
 import com.furkanilematematik.service.NotificationService;
 import com.furkanilematematik.service.ReviewService;
+import com.furkanilematematik.service.TeacherSubscriptionService;
 import com.furkanilematematik.service.VideoLessonService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,15 +30,18 @@ public class WebAdvice {
     private final ReviewService reviews;
     private final NotificationService notifications;
     private final VideoLessonService videoLessons;
+    private final TeacherSubscriptionService subscriptions;
 
     public WebAdvice(UserRepository users, CalendarService calendar, GeneratedQuestionService generatedQuestions,
-                     ReviewService reviews, NotificationService notifications, VideoLessonService videoLessons) {
+                     ReviewService reviews, NotificationService notifications, VideoLessonService videoLessons,
+                     TeacherSubscriptionService subscriptions) {
         this.users = users;
         this.calendar = calendar;
         this.generatedQuestions = generatedQuestions;
         this.reviews = reviews;
         this.notifications = notifications;
         this.videoLessons = videoLessons;
+        this.subscriptions = subscriptions;
     }
 
     /**
@@ -70,6 +74,8 @@ public class WebAdvice {
         }
         if (!me.isPending()) {
             model.addAttribute("pendingGeneratedCount", generatedQuestions.pendingCount(me.getId()));
+            // Üyelik ücreti açıksa ve bu ay ödenmediyse (ayın 7'sinden sonra) üstte hatırlatma; kilitlemez
+            model.addAttribute("subscriptionReminder", subscriptions.isReminderDue(me));
         }
     }
 

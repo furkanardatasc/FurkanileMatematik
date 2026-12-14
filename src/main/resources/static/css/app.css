@@ -885,3 +885,8 @@ body.video-max-open .live-side { z-index: 40; }
 .voice-status { margin: 0; padding: .45rem .6rem; border-radius: 10px; background: var(--success-soft); }
 .video-wrap.max .voice-panel, .video-wrap.max .voice-status { position: absolute; right: .6rem; bottom: 4.6rem; max-width: 20rem; }
 .video-msg { margin: 0; padding: .5rem .6rem; border-radius: 10px; background: var(--warning-soft); line-height: 1.35; }
+
+/* Öğretmen üyeliği */
+.subscription-banner { background: #b7791f; color: #fff; }
+.card-soon { opacity: .65; }
+.card-soon fieldset { border: 0; padding: 0; margin: 0; }

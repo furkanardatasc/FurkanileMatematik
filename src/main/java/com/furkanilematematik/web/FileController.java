@@ -4,6 +4,7 @@ import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.FileStorageService;
 import com.furkanilematematik.service.PaymentService;
 import com.furkanilematematik.service.QuestionService;
+import com.furkanilematematik.service.TeacherSubscriptionService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -26,11 +27,14 @@ public class FileController {
     private final QuestionService questionService;
     private final FileStorageService storage;
     private final PaymentService payments;
+    private final TeacherSubscriptionService subscriptions;
 
-    public FileController(QuestionService questionService, FileStorageService storage, PaymentService payments) {
+    public FileController(QuestionService questionService, FileStorageService storage, PaymentService payments,
+                          TeacherSubscriptionService subscriptions) {
         this.questionService = questionService;
         this.storage = storage;
         this.payments = payments;
+        this.subscriptions = subscriptions;
     }
 
     @GetMapping("/dosya/soru/{id}")
@@ -53,6 +57,13 @@ public class FileController {
     @GetMapping("/dosya/dekont/{id}")
     public ResponseEntity<Resource> receipt(@PathVariable("id") Long id, @AuthenticationPrincipal AppUserDetails me) {
         return serve(payments.receiptFor(id, me.getId()));
+    }
+
+    /** Öğretmen üyelik ödemesinin dekontu: sadece yönetici ve ödemeyi bildiren öğretmen. */
+    @GetMapping("/dosya/uyelik-dekont/{id}")
+    public ResponseEntity<Resource> subscriptionReceipt(@PathVariable("id") Long id,
+                                                        @AuthenticationPrincipal AppUserDetails me) {
+        return serve(subscriptions.receiptFor(id, me.getId()));
     }
 
     private ResponseEntity<Resource> serve(String relativePath) {

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Öğretmen üyelikleri')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>Yönetim</h1>
+    <div th:replace="~{fragments/layout :: adminTabs(${tab})}"></div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <h2 class="h3">Öğretmen üyelikleri</h2>
+    <div class="card">
+        <form th:action="@{/yonetim/uyelikler/ayarlar}" method="post" class="form">
+            <label class="check">
+                <input type="checkbox" name="enabled" value="true" th:checked="${feeEnabled}">
+                <span>Öğretmenlerden ücret al</span>
+            </label>
+            <label>Aylık ücret (₺)
+                <input type="number" name="fee" min="0" step="0.01" th:value="${monthlyFee}" placeholder="ör. 250">
+            </label>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </form>
+        <p class="small muted" style="margin-bottom:0">Kapalıyken bütün öğretmenler ücretsiz kullanır. Açınca bu ayı
+            ödemeyen öğretmen ayın 7'sinden sonra bir hatırlatma görür; kimsenin hesabı kilitlenmez. Sen ödemezsin.</p>
+    </div>
+
+    <div class="alert alert-warning" th:if="${admin.iban == null}">
+        Öğretmenler ödemeyi senin IBAN'ına yapar. IBAN'ını
+        <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a> sayfasından gir.
+    </div>
+    <p class="small muted" th:if="${admin.iban != null}"
+       th:text="'Ödemeler bu hesaba yapılır: ' + ${admin.ibanLabel} + (${admin.ibanHolder != null} ? ' · ' + ${admin.ibanHolder} : '')">
+        Ödemeler bu hesaba yapılır: TR..</p>
+
+    <!-- Öğretmenlerin bildirdiği, onay bekleyen ödemeler -->
+    <th:block th:unless="${pendingReports.isEmpty()}">
+        <h2 class="h3">Onay bekleyen bildirimler</h2>
+        <div th:each="p : ${pendingReports}" class="card pending-report">
+            <p class="small" style="margin:0">
+                💳 <strong th:text="${p.teacher.fullName}">Öğretmen</strong> ödeme yaptığını bildirdi
+            </p>
+            <div class="pending-amount">
+                <strong th:text="${p.amountLabel}">250 ₺</strong>
+                <span class="muted small" th:text="${p.periodLabel} + ' · ' + ${p.method.label} + ' · ' + ${p.reportedAtLabel}">Aralık 2026 · Havale / EFT</span>
+            </div>
+            <a th:if="${p.hasReceipt()}" th:href="@{/dosya/uyelik-dekont/{id}(id=${p.id})}" target="_blank" rel="noopener"
+               class="small">📎 Dekontu aç</a>
+            <div class="row-form">
+                <form th:action="@{/yonetim/uyelikler/{id}/onayla(id=${p.id})}" method="post" class="grow" data-once>
+                    <button type="submit" class="btn btn-success btn-block">✓ Onayla</button>
+                </form>
+            </div>
+            <details>
+                <summary class="small">Onaylamıyorum</summary>
+                <form th:action="@{/yonetim/uyelikler/{id}/reddet(id=${p.id})}" method="post" class="form">
+                    <input type="text" name="reason" maxlength="300" placeholder="Öğretmene not (isteğe bağlı), ör. Hesabıma ulaşmadı">
+                    <button type="submit" class="btn btn-danger">Reddet</button>
+                </form>
+            </details>
+        </div>
+    </th:block>
+
+    <h2 class="h3" th:text="${periodLabel}">Aralık 2026</h2>
+    <ul class="list card" th:unless="${rows.isEmpty()}">
+        <li th:each="r : ${rows}">
+            <div class="grow">
+                <a class="plain-link" th:href="@{/yonetim/kullanici/{id}(id=${r.teacher.id})}" th:text="${r.teacher.fullName}">Ad</a>
+                <div class="muted small" th:if="${r.payment != null}"
+                     th:text="${r.payment.amountLabel} + ' · ' + ${r.payment.reportedAtLabel}
+                              + (${r.payment.rejected} ? ' · reddedildi' : '')">250 ₺ · 10.12.2026</div>
+            </div>
+            <a th:if="${r.payment != null and r.payment.hasReceipt()}" class="small"
+               th:href="@{/dosya/uyelik-dekont/{id}(id=${r.payment.id})}" target="_blank" rel="noopener">dekont</a>
+            <span class="badge" th:classappend="${r.status.cssClass}" th:text="${r.status.label}">Ödedi</span>
+        </li>
+    </ul>
+    <p class="muted" th:if="${rows.isEmpty()}">Senden başka aktif öğretmen yok.</p>
+</main>
+</body>
+</html>

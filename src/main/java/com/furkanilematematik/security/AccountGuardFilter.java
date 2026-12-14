@@ -2,6 +2,7 @@ package com.furkanilematematik.security;
 
 import com.furkanilematematik.domain.User;
 import com.furkanilematematik.repository.UserRepository;
+import com.furkanilematematik.service.MailService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,20 +22,24 @@ import java.util.Optional;
  * <ul>
  *     <li>Yönetici hesabı dondurduysa ya da sildiyse açık oturum ("beni hatırla" dahil) hemen kapanır.</li>
  *     <li>Geçici şifreyle açılmış hesap, şifresini belirleyene kadar sadece kurulum sayfasını açabilir.</li>
+ *     <li>E-postasını henüz doğrulamamış hesap (e-posta açıksa) sadece doğrulama sayfasını açabilir.</li>
  * </ul>
  */
 public class AccountGuardFilter extends OncePerRequestFilter {
 
     static final String SETUP_PATH = "/hesap/kur";
-    private static final List<String> ALWAYS_ALLOWED = List.of(SETUP_PATH, "/cikis", "/gizlilik", "/css/", "/js/",
+    static final String VERIFY_PATH = "/dogrula";
+    private static final List<String> ALWAYS_ALLOWED = List.of("/cikis", "/gizlilik", "/css/", "/js/",
             "/img/", "/manifest.webmanifest", "/sw.js", "/error");
 
     private final UserRepository users;
+    private final MailService mail;
     private final SecurityContextLogoutHandler logout = new SecurityContextLogoutHandler();
     private final CookieClearingLogoutHandler clearCookies = new CookieClearingLogoutHandler("JSESSIONID", "remember-me");
 
-    public AccountGuardFilter(UserRepository users) {
+    public AccountGuardFilter(UserRepository users, MailService mail) {
         this.users = users;
+        this.mail = mail;
     }
 
     @Override
@@ -49,16 +54,23 @@ public class AccountGuardFilter extends OncePerRequestFilter {
                 response.sendRedirect(request.getContextPath() + "/giris?donduruldu");
                 return;
             }
-            if (user.get().isMustChangePassword() && !isAllowed(request)) {
+            if (user.get().isMustChangePassword() && !isAllowed(request, SETUP_PATH)) {
                 response.sendRedirect(request.getContextPath() + SETUP_PATH);
+                return;
+            }
+            if (user.get().isEmailVerificationPending() && mail.isEnabled() && !isAllowed(request, VERIFY_PATH)) {
+                response.sendRedirect(request.getContextPath() + VERIFY_PATH);
                 return;
             }
         }
         chain.doFilter(request, response);
     }
 
-    private static boolean isAllowed(HttpServletRequest request) {
+    private static boolean isAllowed(HttpServletRequest request, String page) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.equals(page) || path.startsWith(page + "/")) {
+            return true;
+        }
         return ALWAYS_ALLOWED.stream().anyMatch(p -> p.endsWith("/") ? path.startsWith(p) : path.equals(p));
     }
 }

@@ -24,13 +24,15 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notifications;
     private final ParentService parents;
+    private final EmailCodeService emailCodes;
 
     public UserService(UserRepository users, PasswordEncoder passwordEncoder, NotificationService notifications,
-                       ParentService parents) {
+                       ParentService parents, EmailCodeService emailCodes) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.notifications = notifications;
         this.parents = parents;
+        this.emailCodes = emailCodes;
     }
 
     public User get(Long id) {
@@ -85,6 +87,8 @@ public class UserService {
             // Kayıt ile çocuğa bağlanma aynı işlemde: kod geçersizse hesap da açılmaz
             parents.link(saved.getId(), form.getParentCode());
         }
+        // E-posta açıksa doğrulama kodu gider; kapalıysa hesap hemen doğrulanmış sayılır
+        emailCodes.startVerification(saved);
         return saved;
     }
 

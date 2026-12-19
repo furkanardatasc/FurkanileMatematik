@@ -20,6 +20,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     boolean existsByUserIdAndTypeAndLinkAndTitleAndBodyAndReadAtIsNull(Long userId, NotificationType type, String link,
                                                                      String title, String body);
 
+    /** Bir sayfaya (ör. "/sorular/12") ve onun bölümlerine ("/sorular/12#son") giden bildirimleri siler. */
+    @Modifying
+    @Query("delete from Notification n where n.link = :link or n.link like concat(:link, '#%')")
+    int deleteByLinkTo(@Param("link") String link);
+
     @Modifying
     @Query("update Notification n set n.readAt = :now where n.user.id = :userId and n.readAt is null")
     int markAllRead(@Param("userId") Long userId, @Param("now") Instant now);

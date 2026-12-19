@@ -175,6 +175,7 @@
     window.liveVideoSetMic = setMic;
 
     // Öğrencinin mikrofonu hep açık kalsın (öğretmen kapatmadıysa). Bir şey kapatırsa tekrar aç; döngüye girmesin diye seyrek.
+    // window.liveVoiceWanted bu öğrencinin kendi durumudur (board.js): grup dersinde başka öğrencinin sessize alınması etkilemez.
     var isStudent = !mic;
     var lastReopen = 0;
 

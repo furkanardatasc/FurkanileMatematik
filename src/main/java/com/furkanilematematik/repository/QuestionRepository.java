@@ -4,6 +4,9 @@ import com.furkanilematematik.domain.Question;
 import com.furkanilematematik.domain.QuestionStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -45,4 +48,12 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     long countByTeacherIdAndStudentId(Long teacherId, Long studentId);
 
     long countByTeacherIdAndStudentIdAndStatus(Long teacherId, Long studentId, QuestionStatus status);
+
+    /**
+     * Soruyu siler. Cevaplar, benzer sorular, tekrar listesi ve testlerdeki maddeler veritabanında
+     * ON DELETE CASCADE ile birlikte silinir; testin "hangi sorudan" bağı boşalır (SET NULL).
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "delete from questions where id = :id", nativeQuery = true)
+    int deleteWithDependents(@Param("id") Long questionId);
 }

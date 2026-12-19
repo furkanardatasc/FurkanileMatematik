@@ -16,12 +16,15 @@ public interface VideoLessonRepository extends JpaRepository<VideoLesson, Long> 
 
     boolean existsByCodeAndEndedAtIsNull(String code);
 
-    Optional<VideoLesson> findFirstByTeacherIdAndStudentIdAndEndedAtIsNullAndStartedAtAfterOrderByStartedAtDesc(
-            Long teacherId, Long studentId, Instant after);
+    /** Öğretmenin açık dersleri (en yenisi önce). */
+    List<VideoLesson> findByTeacherIdAndEndedAtIsNullAndStartedAtAfterOrderByStartedAtDesc(Long teacherId,
+                                                                                         Instant after);
 
+    /** Kişinin öğretmen ya da öğrenci olarak katılabileceği açık dersler. */
     @Query("""
             select v from VideoLesson v
-            where (v.teacher.id = :userId or v.student.id = :userId)
+            where (v.teacher.id = :userId
+                   or :userId in (select s.id from VideoLesson v2 join v2.students s where v2.id = v.id))
               and v.endedAt is null and v.startedAt > :after
             order by v.startedAt desc""")
     List<VideoLesson> findActiveFor(@Param("userId") Long userId, @Param("after") Instant after);

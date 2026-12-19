@@ -12,7 +12,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Bir canlı dersin ortak tahtası: çizgiler, açık belge, sayfa, öğrencinin çizme izni ve mesajlar.
+ * Bir canlı dersin ortak tahtası: çizgiler, açık belge, sayfa, mesajlar ve her öğrencinin durumu
+ * (çizme izni, kalkık el, sessizde mi). Derste bir ya da birkaç öğrenci olabilir.
  * Sadece bellekte tutulur (ders bitince ya da sunucu yeniden başlayınca silinir). Bütün metotlar senkronize.
  * Her değişiklik sıra numaralı bir olay olur; bekleyen istemcilere (long polling) hemen gönderilir.
  */
@@ -62,11 +63,40 @@ public class LiveBoard {
     public record ChatMessage(long authorId, String author, String text, Instant at) {
     }
 
+    /** Bir öğrencinin derse özel durumu: eli kalkık mı, sessizde mi, çizebilir mi. */
+    private static final class StudentState {
+        final long id;
+        final String name;
+        boolean handUp;
+        /** El kaldırma sırası (öğretmen listesinde önce kaldıran üstte). */
+        long handOrder;
+        /** Öğrencinin mikrofonu varsayılan olarak hep açık; sadece öğretmen kapatıp açar. */
+        boolean muted;
+        boolean canDraw;
+
+        StudentState(long id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("id", id);
+            map.put("name", name);
+            map.put("handUp", handUp);
+            map.put("handOrder", handOrder);
+            map.put("muted", muted);
+            map.put("canDraw", canDraw);
+            return map;
+        }
+    }
+
     private final String code;
     private final long teacherId;
-    private final long studentId;
     private final String teacherName;
-    private final String studentName;
+    /** Dersin öğrencileri (eklenme sırasıyla). Tek öğrencili derste bir kişi. */
+    private final LinkedHashMap<Long, StudentState> students = new LinkedHashMap<>();
+    private long handCounter;
     private final Instant createdAt = Instant.now();
 
     private long seq;
@@ -77,10 +107,6 @@ public class LiveBoard {
     private int blankPages = 1;
     private int documentPages = 1;
     private Document document;
-    private boolean studentCanDraw;
-    private boolean handUp;
-    /** Öğrencinin mikrofonu varsayılan olarak hep açık; sadece öğretmen kapatıp açar. */
-    private boolean studentMuted;
     private long docVersion;
     private final Deque<ChatMessage> chat = new ArrayDeque<>();
     private final List<Waiter> waiters = new ArrayList<>();
@@ -89,12 +115,16 @@ public class LiveBoard {
     private record Waiter(long since, DeferredResult<Map<String, Object>> result) {
     }
 
-    public LiveBoard(String code, long teacherId, long studentId, String teacherName, String studentName) {
+    public LiveBoard(String code, long teacherId, String teacherName) {
         this.code = code;
         this.teacherId = teacherId;
-        this.studentId = studentId;
         this.teacherName = teacherName;
-        this.studentName = studentName;
+    }
+
+    /** Tek öğrencili ders. */
+    public LiveBoard(String code, long teacherId, long studentId, String teacherName, String studentName) {
+        this(code, teacherId, teacherName);
+        students.put(studentId, new StudentState(studentId, studentName));
     }
 
     public String getCode() {
@@ -105,12 +135,26 @@ public class LiveBoard {
         return createdAt;
     }
 
-    public boolean isParticipant(long userId) {
-        return userId == teacherId || userId == studentId;
+    public synchronized boolean isParticipant(long userId) {
+        return userId == teacherId || students.containsKey(userId);
     }
 
     public boolean isTeacher(long userId) {
         return userId == teacherId;
+    }
+
+    public synchronized boolean isStudent(long userId) {
+        return students.containsKey(userId);
+    }
+
+    /** Ders sürerken öğrenci ekler (herkese "students" olayı gider). Zaten derste ise false. */
+    public synchronized boolean addStudent(long studentId, String name) {
+        if (studentId == teacherId || students.containsKey(studentId)) {
+            return false;
+        }
+        students.put(studentId, new StudentState(studentId, name));
+        publish("students", studentsEvent(null));
+        return true;
     }
 
     public synchronized Document getDocument() {
@@ -118,20 +162,31 @@ public class LiveBoard {
     }
 
     public synchronized boolean canDraw(long userId) {
-        return isTeacher(userId) || (userId == studentId && studentCanDraw);
+        if (isTeacher(userId)) {
+            return true;
+        }
+        StudentState student = students.get(userId);
+        return student != null && student.canDraw;
     }
 
     // ---------- Durum ve olaylar ----------
 
+    /**
+     * Tahtanın tamamı. handUp / studentMuted / studentCanDraw öğrenci için kendi durumu; öğretmen için
+     * "en az bir el kalkık" / "herkes sessizde" / "herkes çizebilir". Ayrıntı "students" listesinde.
+     */
     public synchronized Map<String, Object> snapshot(long userId) {
         Map<String, Object> map = new LinkedHashMap<>();
+        StudentState mine = students.get(userId);
+        boolean teacher = isTeacher(userId);
         map.put("seq", seq);
         map.put("me", userId);
-        map.put("teacher", isTeacher(userId));
+        map.put("teacher", teacher);
         map.put("canDraw", canDraw(userId));
-        map.put("studentCanDraw", studentCanDraw);
-        map.put("handUp", handUp);
-        map.put("studentMuted", studentMuted);
+        map.put("studentCanDraw", mine != null ? mine.canDraw : allStudents(s -> s.canDraw));
+        map.put("handUp", mine != null ? mine.handUp : students.values().stream().anyMatch(s -> s.handUp));
+        map.put("studentMuted", mine != null ? mine.muted : allStudents(s -> s.muted));
+        map.put("students", studentList());
         map.put("page", page);
         map.put("pageCount", pageCount());
         map.put("doc", documentMap());
@@ -338,35 +393,113 @@ public class LiveBoard {
 
     // ---------- Söz (el kaldırma, mikrofon) ----------
 
-    /** Öğrenci el kaldırır ya da indirir; öğretmen sadece indirebilir. */
+    /** Öğrenci kendi elini kaldırır ya da indirir; öğretmen bütün kalkık elleri indirir. */
     public synchronized void setHand(long userId, boolean up) {
+        setHand(userId, null, up);
+    }
+
+    /**
+     * El kaldırma. Öğrenci sadece kendi elini kaldırıp indirir. Öğretmen sadece indirebilir:
+     * studentId verilirse o öğrencinin, verilmezse herkesin elini.
+     */
+    public synchronized void setHand(long userId, Long studentId, boolean up) {
         if (!isParticipant(userId)) {
             throw new BoardException("Bu dersin katılımcısı değilsin.");
         }
-        if (up && isTeacher(userId)) {
-            throw new BoardException("El kaldırmak öğrenci içindir.");
+        List<StudentState> targets;
+        if (isTeacher(userId)) {
+            if (up) {
+                throw new BoardException("El kaldırmak öğrenci içindir.");
+            }
+            targets = targets(studentId);
+        } else {
+            if (studentId != null && studentId != userId) {
+                throw new BoardException("Bunu sadece öğretmen yapabilir.");
+            }
+            targets = List.of(students.get(userId));
         }
-        if (handUp == up) {
+        boolean changed = false;
+        for (StudentState student : targets) {
+            if (student.handUp != up) {
+                student.handUp = up;
+                student.handOrder = up ? ++handCounter : 0;
+                changed = true;
+            }
+        }
+        if (!changed) {
             return;
         }
-        handUp = up;
-        publish("hand", Map.of("up", up));
+        Map<String, Object> data = studentsEvent(isTeacher(userId) ? studentId : Long.valueOf(userId));
+        data.put("up", up);
+        publish("hand", data);
     }
 
-    /** Öğretmen öğrenciyi sessize alır ya da sesini açar. Ses açılınca kalkan el de iner. */
+    /** Öğretmen bütün öğrencileri sessize alır ya da seslerini açar. */
     public synchronized void setStudentVoice(long userId, boolean on) {
-        requireTeacher(userId);
-        studentMuted = !on;
-        if (on) {
-            handUp = false;
-        }
-        publish("voice", Map.of("on", on));
+        setStudentVoice(userId, null, on);
     }
 
-    public synchronized void setStudentCanDraw(long userId, boolean allowed) {
+    /**
+     * Öğretmen bir öğrenciyi (studentId) ya da herkesi (null) sessize alır veya sesini açar.
+     * Ses açılınca kalkan el de iner ("söz ver").
+     */
+    public synchronized void setStudentVoice(long userId, Long studentId, boolean on) {
         requireTeacher(userId);
-        studentCanDraw = allowed;
-        publish("perm", Map.of("studentCanDraw", allowed));
+        for (StudentState student : targets(studentId)) {
+            student.muted = !on;
+            if (on) {
+                student.handUp = false;
+                student.handOrder = 0;
+            }
+        }
+        Map<String, Object> data = studentsEvent(studentId);
+        data.put("on", on);
+        publish("voice", data);
+    }
+
+    /** Öğretmen bütün öğrencilere çizme izni verir ya da kaldırır. */
+    public synchronized void setStudentCanDraw(long userId, boolean allowed) {
+        setStudentCanDraw(userId, null, allowed);
+    }
+
+    /** Çizme izni: studentId verilirse o öğrenciye, verilmezse herkese. */
+    public synchronized void setStudentCanDraw(long userId, Long studentId, boolean allowed) {
+        requireTeacher(userId);
+        for (StudentState student : targets(studentId)) {
+            student.canDraw = allowed;
+        }
+        Map<String, Object> data = studentsEvent(studentId);
+        data.put("allowed", allowed);
+        data.put("studentCanDraw", allStudents(s -> s.canDraw));
+        publish("perm", data);
+    }
+
+    /** studentId null ise bütün öğrenciler, değilse sadece o öğrenci (derste değilse hata). */
+    private List<StudentState> targets(Long studentId) {
+        if (studentId == null) {
+            return List.copyOf(students.values());
+        }
+        StudentState student = students.get(studentId);
+        if (student == null) {
+            throw new BoardException("Bu öğrenci bu derste değil.");
+        }
+        return List.of(student);
+    }
+
+    /** Öğrenci durumu değişti: kimi etkilediği (null = herkes) ve bütün öğrencilerin güncel durumu. */
+    private Map<String, Object> studentsEvent(Long studentId) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("student", studentId);
+        data.put("students", studentList());
+        return data;
+    }
+
+    private List<Map<String, Object>> studentList() {
+        return students.values().stream().map(StudentState::toMap).toList();
+    }
+
+    private boolean allStudents(java.util.function.Predicate<StudentState> test) {
+        return !students.isEmpty() && students.values().stream().allMatch(test);
     }
 
     // ---------- Mesajlar ----------
@@ -382,8 +515,8 @@ public class LiveBoard {
         if (clean.length() > 1000) {
             clean = clean.substring(0, 1000);
         }
-        ChatMessage message = new ChatMessage(userId, isTeacher(userId) ? teacherName : studentName, clean,
-                Instant.now());
+        ChatMessage message = new ChatMessage(userId, isTeacher(userId) ? teacherName : students.get(userId).name,
+                clean, Instant.now());
         chat.addLast(message);
         while (chat.size() > MAX_CHAT) {
             chat.removeFirst();

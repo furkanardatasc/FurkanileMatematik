@@ -111,4 +111,182 @@ class LiveBoardTest {
         assertThat(board.snapshot(STUDENT).get("handUp")).isEqualTo(false);
         assertThat(board.snapshot(STUDENT).get("studentMuted")).isEqualTo(false);
     }
+
+    @Test
+    void singleStudentSnapshotKeepsTheOldFields() {
+        Map<String, Object> teacher = board.snapshot(TEACHER);
+        assertThat(teacher.get("studentCanDraw")).isEqualTo(false);
+        assertThat(teacher.get("handUp")).isEqualTo(false);
+        assertThat(teacher.get("studentMuted")).isEqualTo(false);
+        assertThat(students(teacher)).singleElement()
+                .satisfies(s -> assertThat(s).containsEntry("id", STUDENT).containsEntry("name", "Öğrenci"));
+
+        board.say(STUDENT, "Anlamadım");
+        assertThat(chat(board.snapshot(TEACHER))).singleElement()
+                .satisfies(m -> assertThat(m).containsEntry("author", "Öğrenci"));
+    }
+
+    // ---------- Grup dersi ----------
+
+    private static final long ALI = 2;
+    private static final long AYSE = 4;
+
+    private static LiveBoard groupBoard() {
+        LiveBoard group = new LiveBoard("654321", TEACHER, "Öğretmen");
+        group.addStudent(ALI, "Ali");
+        group.addStudent(AYSE, "Ayşe");
+        return group;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> students(Map<String, Object> snapshot) {
+        return (List<Map<String, Object>>) snapshot.get("students");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> chat(Map<String, Object> snapshot) {
+        return (List<Map<String, Object>>) snapshot.get("chat");
+    }
+
+    private static Map<String, Object> student(LiveBoard board, long id) {
+        return students(board.snapshot(TEACHER)).stream().filter(s -> s.get("id").equals(id)).findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void handsArePerStudent() {
+        LiveBoard group = groupBoard();
+        group.setHand(AYSE, true);
+        group.setHand(ALI, true);
+
+        assertThat(group.snapshot(ALI).get("handUp")).isEqualTo(true);
+        assertThat(group.snapshot(TEACHER).get("handUp")).isEqualTo(true);
+        // Önce Ayşe kaldırdı: öğretmen listesinde önce o
+        assertThat((long) student(group, AYSE).get("handOrder")).isLessThan((long) student(group, ALI).get("handOrder"));
+
+        // Öğrenci başkasının elini indiremez
+        assertThatThrownBy(() -> group.setHand(AYSE, ALI, false)).isInstanceOf(BoardException.class);
+        assertThatThrownBy(() -> group.setHand(TEACHER, ALI, true)).isInstanceOf(BoardException.class);
+
+        group.setHand(TEACHER, ALI, false);
+        assertThat(group.snapshot(ALI).get("handUp")).isEqualTo(false);
+        assertThat(group.snapshot(AYSE).get("handUp")).isEqualTo(true);
+
+        // Öğretmen öğrenci belirtmeden indirirse herkesin eli iner
+        group.setHand(TEACHER, false);
+        assertThat(group.snapshot(AYSE).get("handUp")).isEqualTo(false);
+        assertThatThrownBy(() -> group.setHand(TEACHER, 99L, false)).isInstanceOf(BoardException.class);
+    }
+
+    @Test
+    void muteIsPerStudentAndGivingTheFloorLowersOnlyThatHand() {
+        LiveBoard group = groupBoard();
+        group.setHand(ALI, true);
+        group.setHand(AYSE, true);
+
+        group.setStudentVoice(TEACHER, AYSE, false);
+        assertThat(group.snapshot(AYSE).get("studentMuted")).isEqualTo(true);
+        assertThat(group.snapshot(ALI).get("studentMuted")).isEqualTo(false);
+        assertThat(group.snapshot(TEACHER).get("studentMuted")).isEqualTo(false); // herkes sessizde değil
+
+        // Herkesi sessize al
+        group.setStudentVoice(TEACHER, false);
+        assertThat(group.snapshot(ALI).get("studentMuted")).isEqualTo(true);
+        assertThat(group.snapshot(TEACHER).get("studentMuted")).isEqualTo(true);
+
+        // Ali'ye söz ver: sadece Ali'nin sesi açılır ve eli iner
+        group.setStudentVoice(TEACHER, ALI, true);
+        assertThat(group.snapshot(ALI).get("studentMuted")).isEqualTo(false);
+        assertThat(group.snapshot(ALI).get("handUp")).isEqualTo(false);
+        assertThat(group.snapshot(AYSE).get("studentMuted")).isEqualTo(true);
+        assertThat(group.snapshot(AYSE).get("handUp")).isEqualTo(true);
+
+        assertThatThrownBy(() -> group.setStudentVoice(ALI, AYSE, true)).isInstanceOf(BoardException.class);
+
+        // Herkesin sesini aç
+        group.setStudentVoice(TEACHER, true);
+        assertThat(students(group.snapshot(TEACHER))).allSatisfy(s -> assertThat(s.get("muted")).isEqualTo(false));
+    }
+
+    @Test
+    void voiceEventSaysWhichStudentItIsFor() {
+        LiveBoard group = groupBoard();
+        long since = (long) group.snapshot(AYSE).get("seq");
+        DeferredResult<Map<String, Object>> result = new DeferredResult<>(25_000L);
+        group.await(since, result);
+
+        group.setStudentVoice(TEACHER, AYSE, false);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> event = ((List<Map<String, Object>>) ((Map<String, Object>) result.getResult())
+                .get("events")).get(0);
+        assertThat(event).containsEntry("type", "voice").containsEntry("student", AYSE).containsEntry("on", false);
+        assertThat((List<?>) event.get("students")).hasSize(2);
+    }
+
+    @Test
+    void drawingPermissionIsPerStudent() {
+        LiveBoard group = groupBoard();
+        group.setStudentCanDraw(TEACHER, ALI, true);
+        group.addStroke(ALI, "a1", 1, "#000000", 0.005f, "pen", pts(0.1f, 0.1f));
+        assertThatThrownBy(() -> group.addStroke(AYSE, "y1", 1, "#000000", 0.005f, "pen", pts(0.2f, 0.2f)))
+                .isInstanceOf(BoardException.class);
+        assertThat(group.snapshot(ALI).get("canDraw")).isEqualTo(true);
+        assertThat(group.snapshot(AYSE).get("canDraw")).isEqualTo(false);
+        assertThat(group.snapshot(TEACHER).get("studentCanDraw")).isEqualTo(false);
+
+        group.setStudentCanDraw(TEACHER, true); // herkese izin
+        group.addStroke(AYSE, "y1", 1, "#000000", 0.005f, "pen", pts(0.2f, 0.2f));
+        assertThat(group.snapshot(TEACHER).get("studentCanDraw")).isEqualTo(true);
+        // Öğrenci başkasının çizgisini geri alamaz
+        assertThatThrownBy(() -> group.removeStroke(AYSE, "a1")).isInstanceOf(BoardException.class);
+    }
+
+    @Test
+    void chatShowsEachAuthorsName() {
+        LiveBoard group = groupBoard();
+        group.say(ALI, "Merhaba");
+        group.say(AYSE, "Selam");
+        group.say(TEACHER, "Başlayalım");
+        assertThat(chat(group.snapshot(ALI))).extracting(m -> m.get("author"))
+                .containsExactly("Ali", "Ayşe", "Öğretmen");
+    }
+
+    @Test
+    void studentAddedMidLessonCanJoinAndOthersAreTold() {
+        LiveBoard group = groupBoard();
+        assertThat(group.isParticipant(STRANGER)).isFalse();
+        assertThatThrownBy(() -> group.say(STRANGER, "Ben de")).isInstanceOf(BoardException.class);
+
+        long since = (long) group.snapshot(TEACHER).get("seq");
+        DeferredResult<Map<String, Object>> result = new DeferredResult<>(25_000L);
+        group.await(since, result);
+
+        assertThat(group.addStudent(STRANGER, "Can")).isTrue();
+        assertThat(group.addStudent(STRANGER, "Can")).isFalse();
+        assertThat(group.addStudent(TEACHER, "Öğretmen")).isFalse();
+        assertThat(group.isParticipant(STRANGER)).isTrue();
+        group.say(STRANGER, "Geldim");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> event = ((List<Map<String, Object>>) ((Map<String, Object>) result.getResult())
+                .get("events")).get(0);
+        assertThat(event.get("type")).isEqualTo("students");
+        assertThat((List<?>) event.get("students")).hasSize(3);
+    }
+
+    @Test
+    void reconnectingStudentGetsOwnState() {
+        LiveBoard group = groupBoard();
+        group.setHand(ALI, true);
+        group.setStudentVoice(TEACHER, AYSE, false);
+        group.setStudentCanDraw(TEACHER, AYSE, true);
+
+        Map<String, Object> ali = group.snapshot(ALI);
+        assertThat(ali).containsEntry("handUp", true).containsEntry("studentMuted", false)
+                .containsEntry("canDraw", false).containsEntry("teacher", false);
+        Map<String, Object> ayse = group.snapshot(AYSE);
+        assertThat(ayse).containsEntry("handUp", false).containsEntry("studentMuted", true)
+                .containsEntry("canDraw", true);
+    }
 }

@@ -14,13 +14,30 @@
         <ul class="list plain">
             <li th:each="l : ${activeLessons}">
                 <div class="grow">
-                    <strong th:text="${l.isTeacher(me.id)} ? ${l.student.fullName} : ${l.teacher.fullName}">Ad</strong>
+                    <strong th:text="${l.isTeacher(me.id)} ? ${l.studentNames} : ${l.teacher.fullName}">Ad</strong>
                     <div class="muted small" th:text="'Kod ' + ${l.codeLabel} + ' · ' + ${l.startedAtLabel} + ' başladı'">Kod</div>
                 </div>
                 <a class="btn btn-primary" th:href="@{/goruntulu/{c}(c=${l.code})}">Katıl</a>
             </li>
         </ul>
     </section>
+
+    <!-- Öğretmen: bir ya da birkaç öğrenci seçip dersi başlatır -->
+    <form th:unless="${myStudents.isEmpty()}" th:action="@{/ogretmen/goruntulu}" method="post" class="form card"
+          data-once>
+        <h2 class="h3" style="margin-top:0">Ders başlat</h2>
+        <p class="muted small" style="margin:0">Derse katılacak öğrencileri seç. Birden fazla öğrenci seçersen
+            hepsi aynı derse girer; her birine bildirim ve kod gider.</p>
+        <label class="check" th:if="${myStudents.size() > 1}">
+            <input type="checkbox" data-select-all="studentIds">
+            <span><strong>Hepsini seç</strong></span>
+        </label>
+        <label class="check" th:each="s : ${myStudents}">
+            <input type="checkbox" name="studentIds" th:value="${s.id}" th:checked="${myStudents.size() == 1}">
+            <span th:text="${s.fullName}">Öğrenci</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" data-busy-text="Başlatılıyor…">🎥 Dersi başlat</button>
+    </form>
 
     <form th:action="@{/goruntulu/katil}" method="post" class="form card">
         <label>Ders kodu
@@ -30,7 +47,7 @@
         <button type="submit" class="btn btn-primary btn-block">Derse katıl</button>
     </form>
 
-    <p class="muted small" th:if="${me.teacher}">Ders başlatmak için <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a>
+    <p class="muted small" th:if="${me.teacher and myStudents.isEmpty()}">Ders başlatmak için <a th:href="@{/ogretmen/ogrenciler}">Öğrencilerim</a>
         → öğrenci → <strong>🎥 Görüntülü ders başlat</strong>. Öğrenciye bildirim ve kod gider.</p>
     <p class="muted small" th:if="${me.student}">Öğretmenin dersi başlatınca telefonuna bildirim gelir; dokunman yeterli.
         Bildirim gelmediyse öğretmeninin verdiği kodu buraya yaz.</p>

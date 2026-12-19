@@ -4,6 +4,7 @@ import com.furkanilematematik.board.BoardException;
 import com.furkanilematematik.board.LiveBoard;
 import com.furkanilematematik.board.LiveBoardRegistry;
 import com.furkanilematematik.domain.SharedFile;
+import com.furkanilematematik.domain.User;
 import com.furkanilematematik.security.AppUserDetails;
 import com.furkanilematematik.service.BusinessException;
 import com.furkanilematematik.service.FileStorageService;
@@ -73,7 +74,8 @@ public class LiveBoardController {
     public record PageRequest(int page) {
     }
 
-    public record AllowRequest(boolean allowed) {
+    /** student: tek öğrenci için; yoksa bütün öğrenciler. */
+    public record AllowRequest(boolean allowed, Long student) {
     }
 
     public record TextRequest(String text) {
@@ -155,7 +157,7 @@ public class LiveBoardController {
     @PostMapping("/izin")
     public Map<String, Object> permission(@AuthenticationPrincipal AppUserDetails me,
                                           @PathVariable("code") String code, @RequestBody AllowRequest request) {
-        board(me, code).setStudentCanDraw(me.getId(), request.allowed());
+        board(me, code).setStudentCanDraw(me.getId(), request.student(), request.allowed());
         return ok();
     }
 
@@ -182,24 +184,42 @@ public class LiveBoardController {
         return clean.length() > max ? clean.substring(0, max) : clean;
     }
 
-    public record HandRequest(boolean up) {
+    /** student: öğretmen belli bir öğrencinin elini indirir; yoksa kendi eli (öğrenci) ya da herkesinki (öğretmen). */
+    public record HandRequest(boolean up, Long student) {
     }
 
-    public record VoiceRequest(boolean on) {
+    /** student: tek öğrenci için; yoksa bütün öğrenciler. */
+    public record VoiceRequest(boolean on, Long student) {
     }
 
     @PostMapping("/el")
     public Map<String, Object> hand(@AuthenticationPrincipal AppUserDetails me, @PathVariable("code") String code,
                                     @RequestBody HandRequest request) {
-        board(me, code).setHand(me.getId(), request.up());
+        board(me, code).setHand(me.getId(), request.student(), request.up());
         return ok();
     }
 
     @PostMapping("/soz")
     public Map<String, Object> voice(@AuthenticationPrincipal AppUserDetails me, @PathVariable("code") String code,
                                      @RequestBody VoiceRequest request) {
-        board(me, code).setStudentVoice(me.getId(), request.on());
+        board(me, code).setStudentVoice(me.getId(), request.student(), request.on());
         return ok();
+    }
+
+    public record StudentRequest(Long studentId) {
+    }
+
+    /** Öğretmen ders sürerken bir öğrencisini daha derse ekler (öğrenciye bildirim gider). */
+    @PostMapping("/ogrenci-ekle")
+    public Map<String, Object> addStudent(@AuthenticationPrincipal AppUserDetails me,
+                                          @PathVariable("code") String code, @RequestBody StudentRequest request) {
+        LiveBoard board = board(me, code);
+        if (!board.isTeacher(me.getId())) {
+            throw new BoardException("Bunu sadece öğretmen yapabilir.");
+        }
+        User student = lessons.addStudent(me.getId(), board.getCode(), request.studentId());
+        board.addStudent(student.getId(), student.getFullName());
+        return Map.of("ok", true, "name", student.getFullName());
     }
 
     @PostMapping("/mesaj")
@@ -291,12 +311,21 @@ public class LiveBoardController {
         return IMAGE_EXTENSIONS.contains(extension) ? "image" : null;
     }
 
-    /** Tahta bellekte varsa ondan, yoksa veritabanındaki açık dersten (katılımcı mı diye bakarak). */
+    /**
+     * Tahta bellekte varsa ondan, yoksa veritabanındaki açık dersten (katılımcı mı diye bakarak).
+     * Tahtada olmayan kişi için de veritabanına bakılır: derse sonradan eklenen öğrenci böylece girebilir.
+     */
     private LiveBoard board(AppUserDetails me, String code) {
         String normalized = code == null ? "" : code.replaceAll("\\D", "");
         LiveBoard board = boards.find(normalized);
         if (board == null) {
             board = boards.getOrCreate(lessons.join(me.getId(), normalized));
+        } else if (!board.isParticipant(me.getId())) {
+            try {
+                board = boards.getOrCreate(lessons.join(me.getId(), normalized));
+            } catch (BusinessException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
         }
         if (!board.isParticipant(me.getId()) || board.isClosed()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);

@@ -46,7 +46,17 @@ public class QuestionController {
                 : List.of());
         model.addAttribute("aiEnabled", analysisService.isEnabled());
         model.addAttribute("aiAllowed", question.getStudent().isAiAllowed());
+        model.addAttribute("canDelete", questionService.canDelete(question, me.getId()));
         return "question/detail";
+    }
+
+    /** Soruyu fotoğraflarıyla birlikte kalıcı olarak siler (öğretmen, yönetici ya da cevap gelmeden öğrenci). */
+    @PostMapping("/sil")
+    public String delete(@PathVariable("id") Long id, @AuthenticationPrincipal AppUserDetails me,
+                         RedirectAttributes redirect) {
+        boolean byStudent = questionService.delete(id, me.getId());
+        redirect.addFlashAttribute("basari", "Soru silindi.");
+        return byStudent ? "redirect:/ogrenci" : "redirect:/ogretmen";
     }
 
     /** Öğretmen: tekrar testinde kullanılan cevap anahtarını düzeltir. */

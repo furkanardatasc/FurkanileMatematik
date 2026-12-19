@@ -124,12 +124,9 @@
         });
         chatList.querySelectorAll('.chat-msg').forEach(function (el) { el.remove(); });
         (s.chat || []).forEach(addChat);
-        var allow = document.getElementById('allow-student');
-        if (allow) allow.checked = s.studentCanDraw;
         setDoc(s.doc);
+        applyStudents(s.students || [], null, 'snapshot');
         updatePermissionUi();
-        showHand(s.handUp);
-        showVoice(s.studentMuted);
         if (s.closed) endLesson();
     }
 
@@ -177,17 +174,12 @@
                 pageCount = e.pageCount;
                 setDoc(e.doc);
                 break;
+            // Öğrenci durumları (izin, el, ses, yeni öğrenci): olay bütün öğrencilerin güncel listesini taşır
             case 'perm':
-                if (!isTeacher) canDraw = e.studentCanDraw;
-                var allow = document.getElementById('allow-student');
-                if (allow) allow.checked = e.studentCanDraw;
-                updatePermissionUi();
-                break;
             case 'hand':
-                showHand(e.up);
-                break;
             case 'voice':
-                applyVoice(e.on, true);
+            case 'students':
+                applyStudents(e.students || [], e.student, e.type);
                 break;
             case 'chat':
                 addChat(e.msg);
@@ -521,8 +513,11 @@
     on('page-next', 'click', function () { if (page < pageCount) post('/sayfa', { page: page + 1 }).catch(showError); });
     on('page-add', 'click', function () { post('/bos-sayfa').catch(showError); });
     on('allow-student', 'change', function (event) {
-        post('/izin', { allowed: event.target.checked }).catch(function (error) {
-            event.target.checked = !event.target.checked;
+        var allowed = event.target.checked;
+        post('/izin', { allowed: allowed }).then(function () {
+            updateStudents(null, function (s) { s.canDraw = allowed; });
+        }).catch(function (error) {
+            event.target.checked = !allowed;
             showError(error);
         });
     });
@@ -565,12 +560,17 @@
 
     var errorTimer = null;
     function showError(error) {
+        showStatus('⚠️ ' + (error && error.message ? error.message : 'Bir hata oldu.'), 'error');
+    }
+
+    function showStatus(text, cssClass) {
         statusEl.hidden = false;
-        statusEl.textContent = '⚠️ ' + (error && error.message ? error.message : 'Bir hata oldu.');
-        statusEl.classList.add('error');
+        statusEl.textContent = text;
+        statusEl.classList.remove('error', 'ok');
+        statusEl.classList.add(cssClass);
         clearTimeout(errorTimer);
         errorTimer = setTimeout(function () {
-            statusEl.classList.remove('error');
+            statusEl.classList.remove('error', 'ok');
             if (isTeacher) statusEl.hidden = true; else updatePermissionUi();
         }, 5000);
     }
@@ -614,16 +614,48 @@
         document.getElementById('live-ended').hidden = false;
     }
 
-    // ---------- Ses: öğrencinin mikrofonu hep açık, öğretmen istediğinde kapatır ----------
+    // ---------- Öğrenciler: el kaldırma, ses ve çizme izni ----------
+    // Derste bir ya da birkaç öğrenci olabilir. Her öğrencinin mikrofonu hep açık; öğretmen istediğini sessize alır.
+    // Sunucu her değişiklikte bütün öğrencilerin durumunu gönderir: [{ id, name, handUp, handOrder, muted, canDraw }]
 
     var handBtn = document.getElementById('vc-hand');
-    var handAlert = document.getElementById('hand-alert');
     var voiceStatus = document.getElementById('voice-status');
     var voiceBtn = document.getElementById('student-voice');
-    var handGive = document.getElementById('hand-give');
-    var handDismiss = document.getElementById('hand-dismiss');
-    var handUp = false;
-    var studentMuted = false;
+    var handList = document.getElementById('hand-list');
+    var voiceList = document.getElementById('voice-list');
+    var voiceAll = document.getElementById('voice-all');
+    var voiceNote = document.getElementById('voice-note');
+    var drawList = document.getElementById('draw-list');
+    var allowLabel = document.getElementById('allow-student-label');
+    var liveTitle = document.getElementById('live-title');
+    var students = [];
+    var handUp = false;        // öğrenci: kendi eli kalkık mı
+    var studentMuted = false;  // öğrenci: kendisi sessizde mi
+    var handKey = null;
+
+    function applyStudents(list, target, kind) {
+        students = list;
+        if (isTeacher) {
+            renderTeacherPanel();
+            return;
+        }
+        // Öğrenci: sadece kendi durumuna bakar (başka öğrencinin sessize alınması onu etkilemez)
+        var mine = null;
+        students.forEach(function (s) { if (s.id === me) mine = s; });
+        mine = mine || { handUp: false, muted: false, canDraw: false };
+        var could = canDraw;
+        canDraw = !!mine.canDraw;
+        if (kind !== 'snapshot' && could !== canDraw) updatePermissionUi();
+        showHand(mine.handUp);
+        var forMe = target === null || target === undefined || target === me;
+        if (kind === 'snapshot') {
+            applyOwnVoice(mine.muted, false);
+        } else if (kind === 'voice' && forMe) {
+            applyOwnVoice(mine.muted, true);
+        } else if (!!mine.muted !== studentMuted) {
+            applyOwnVoice(mine.muted, false);
+        }
+    }
 
     function showHand(up) {
         handUp = !!up;
@@ -631,29 +663,19 @@
             handBtn.classList.toggle('on', handUp);
             handBtn.querySelector('.vc-t').textContent = handUp ? 'Elini indir' : 'El kaldır';
         }
-        if (handAlert) handAlert.hidden = !handUp;
     }
 
-    function showVoice(muted) {
+    // Öğrencinin ekranı: görüntü tarafı (video.js) bu öğrencinin kendi durumuna göre mikrofonu açık/kapalı tutar
+    function applyOwnVoice(muted, announce) {
         studentMuted = !!muted;
-        if (voiceBtn) {
-            voiceBtn.textContent = studentMuted ? '🔊 Öğrencinin sesini aç' : '🔇 Öğrenciyi sessize al';
-            voiceBtn.classList.toggle('btn-primary', studentMuted);
-        }
-        // Öğrencinin ekranı: görüntü tarafı (video.js) bu isteğe göre mikrofonu açık/kapalı tutar
         window.liveVoiceWanted = !studentMuted;
-        if (!isTeacher && window.liveVideoSetMic) window.liveVideoSetMic(!studentMuted);
-    }
-
-    function applyVoice(on, announce) {
-        if (on) showHand(false);
-        showVoice(!on);
-        if (isTeacher || !voiceStatus || !announce) return;
-        voiceStatus.textContent = on ? '🔊 Söz sende, konuşabilirsin.'
+        if (window.liveVideoSetMic) window.liveVideoSetMic(!studentMuted);
+        if (!voiceStatus || !announce) return;
+        voiceStatus.textContent = !studentMuted ? '🔊 Söz sende, konuşabilirsin.'
             : '🔇 Öğretmenin seni sessize aldı. Konuşmak istersen ✋ El kaldır\'a bas.';
         voiceStatus.hidden = false;
-        clearTimeout(applyVoice.timer);
-        applyVoice.timer = setTimeout(function () { voiceStatus.hidden = true; }, 8000);
+        clearTimeout(applyOwnVoice.timer);
+        applyOwnVoice.timer = setTimeout(function () { voiceStatus.hidden = true; }, 8000);
     }
 
     if (handBtn) handBtn.addEventListener('click', function () {
@@ -661,23 +683,163 @@
         showHand(up);
         post('/el', { up: up }).catch(function (error) { showHand(!up); showError(error); });
     });
+
+    // ----- Öğretmen paneli -----
+
+    function element(tag, className, text) {
+        var el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text) el.textContent = text;
+        return el;
+    }
+
+    function button(className, text, onClick) {
+        var b = element('button', className, text);
+        b.type = 'button';
+        b.addEventListener('click', function () {
+            b.disabled = true;
+            onClick().catch(showError).then(function () { b.disabled = false; });
+        });
+        return b;
+    }
+
+    /** İstek başarılı olunca beklemeden ekranı günceller (sunucunun olayı da birazdan gelir). */
+    function updateStudents(studentId, change) {
+        students.forEach(function (s) { if (studentId === null || s.id === studentId) change(s); });
+        if (isTeacher) renderTeacherPanel();
+    }
+
+    function setVoice(studentId, on) {
+        var body = { on: on };
+        if (studentId !== null) body.student = studentId;
+        return post('/soz', body).then(function () {
+            updateStudents(studentId, function (s) { s.muted = !on; if (on) s.handUp = false; });
+        });
+    }
+
+    function lowerHand(studentId) {
+        return post('/el', { up: false, student: studentId }).then(function () {
+            updateStudents(studentId, function (s) { s.handUp = false; });
+        });
+    }
+
+    function setDraw(studentId, allowed) {
+        return post('/izin', { allowed: allowed, student: studentId }).then(function () {
+            updateStudents(studentId, function (s) { s.canDraw = allowed; });
+        });
+    }
+
+    function renderTeacherPanel() {
+        var group = students.length > 1;
+        var allMuted = students.length > 0 && students.every(function (s) { return s.muted; });
+        var drawing = students.filter(function (s) { return s.canDraw; }).length;
+
+        if (liveTitle && students.length) {
+            liveTitle.textContent = students.map(function (s) { return s.name; }).join(', ');
+        }
+
+        // El kaldıranlar: önce kaldıran üstte; her biri için "Söz ver" (sesi açılır) ya da "Kapat"
+        if (handList) {
+            var raised = students.filter(function (s) { return s.handUp; })
+                .sort(function (a, b) { return a.handOrder - b.handOrder; });
+            var key = raised.map(function (s) { return s.id; }).join(',');
+            if (key !== handKey) { // aynıysa yeniden çizme (uyarı tekrar yanıp sönmesin)
+                handKey = key;
+                handList.textContent = '';
+                raised.forEach(function (s) {
+                    var row = element('div', 'hand-alert');
+                    var label = element('span', null, '✋ ');
+                    label.appendChild(element('strong', null, s.name));
+                    label.appendChild(document.createTextNode(' söz istiyor'));
+                    var actions = element('span', 'hand-actions');
+                    actions.appendChild(button('btn btn-primary', '✅ Söz ver', function () { return setVoice(s.id, true); }));
+                    actions.appendChild(button('btn', '✖ Kapat', function () { return lowerHand(s.id); }));
+                    row.appendChild(label);
+                    row.appendChild(actions);
+                    handList.appendChild(row);
+                });
+            }
+        }
+
+        // Ses: tek öğrencide tek düğme; grupta öğrenci başına düğme ve herkes için iki düğme
+        if (voiceBtn) {
+            voiceBtn.hidden = group;
+            voiceBtn.textContent = allMuted ? '🔊 Öğrencinin sesini aç' : '🔇 Öğrenciyi sessize al';
+            voiceBtn.classList.toggle('btn-primary', allMuted);
+        }
+        if (voiceAll) voiceAll.hidden = !group;
+        if (voiceNote) voiceNote.textContent = group
+            ? 'Öğrencilerin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.'
+            : 'Öğrencinin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.';
+        if (voiceList) {
+            voiceList.hidden = !group;
+            voiceList.textContent = '';
+            if (group) students.forEach(function (s) {
+                var item = element('li');
+                item.appendChild(element('span', 'grow', (s.muted ? '🔇 ' : '🎤 ') + s.name));
+                var toggle = button('btn small' + (s.muted ? ' btn-primary' : ''), s.muted ? '🔊 Sesini aç' : '🔇 Sessize al',
+                    function () { return setVoice(s.id, s.muted); });
+                item.appendChild(toggle);
+                voiceList.appendChild(item);
+            });
+        }
+
+        // Çizme izni: tek öğrencide sadece anahtar; grupta anahtar herkes için, altında öğrenci başına kutu
+        var allow = document.getElementById('allow-student');
+        if (allow) {
+            allow.checked = students.length > 0 && drawing === students.length;
+            allow.indeterminate = drawing > 0 && drawing < students.length;
+        }
+        if (allowLabel) allowLabel.textContent = group ? 'Öğrenciler de yazıp çizebilsin' : 'Öğrenci de yazıp çizebilsin';
+        if (drawList) {
+            drawList.hidden = !group;
+            drawList.textContent = '';
+            if (group) students.forEach(function (s) {
+                var label = element('label', 'check');
+                var box = element('input');
+                box.type = 'checkbox';
+                box.checked = !!s.canDraw;
+                box.addEventListener('change', function () {
+                    var allowed = box.checked;
+                    box.disabled = true;
+                    setDraw(s.id, allowed).catch(function (error) { box.checked = !allowed; showError(error); })
+                        .then(function () { box.disabled = false; });
+                });
+                label.appendChild(box);
+                label.appendChild(element('span', null, s.name));
+                drawList.appendChild(label);
+            });
+        }
+    }
+
     if (voiceBtn) voiceBtn.addEventListener('click', function () {
-        var on = studentMuted; // sessizse aç, açıksa kapat
+        var on = students.length > 0 && students.every(function (s) { return s.muted; }); // sessizse aç, açıksa kapat
         voiceBtn.disabled = true;
-        post('/soz', { on: on }).then(function () {
-            applyVoice(on, false);
-        }).catch(showError).then(function () { voiceBtn.disabled = false; });
+        setVoice(null, on).catch(showError).then(function () { voiceBtn.disabled = false; });
+    });
+    on('mute-all', 'click', function (event) {
+        event.target.disabled = true;
+        setVoice(null, false).catch(showError).then(function () { event.target.disabled = false; });
+    });
+    on('unmute-all', 'click', function (event) {
+        event.target.disabled = true;
+        setVoice(null, true).catch(showError).then(function () { event.target.disabled = false; });
     });
 
-    // Öğretmen: el kaldırınca "Söz ver" (öğrenciye haber gider, sessizdeyse sesi açılır) ya da "Kapat"
-    if (handGive) handGive.addEventListener('click', function () {
-        handGive.disabled = true;
-        post('/soz', { on: true }).then(function () { applyVoice(true, false); })
-            .catch(showError).then(function () { handGive.disabled = false; });
-    });
-    if (handDismiss) handDismiss.addEventListener('click', function () {
-        showHand(false);
-        post('/el', { up: false }).catch(function (error) { showHand(true); showError(error); });
+    // Ders sürerken öğrenci ekleme: öğrenciye bildirim gider, panel "students" olayıyla güncellenir
+    on('add-student-btn', 'click', function (event) {
+        var select = document.getElementById('add-student-select');
+        var id = Number(select.value);
+        if (!id) { showError(new Error('Eklemek için bir öğrenci seç.')); return; }
+        var btn = event.currentTarget;
+        btn.disabled = true;
+        post('/ogrenci-ekle', { studentId: id }).then(function (data) {
+            var option = select.querySelector('option[value="' + id + '"]');
+            if (option) option.remove();
+            select.value = '';
+            if (select.options.length <= 1) document.getElementById('add-student').hidden = true;
+            showStatus('✅ ' + data.name + ' derse eklendi, bildirim gitti.', 'ok');
+        }).catch(showError).then(function () { btn.disabled = false; });
     });
 
     // ---------- Başlat ----------

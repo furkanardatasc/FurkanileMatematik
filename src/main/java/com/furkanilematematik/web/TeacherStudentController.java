@@ -66,7 +66,7 @@ public class TeacherStudentController {
         model.addAttribute("parentInviteLink", inviteLink(parentCode));
         model.addAttribute("account", lessons.account(me.getId(), studentId));
         model.addAttribute("activeVideo", videoLessons.activeFor(me.getId()).stream()
-                .filter(v -> v.getStudent().getId().equals(studentId)).findFirst().orElse(null));
+                .filter(v -> v.hasStudent(studentId)).findFirst().orElse(null));
         return "teacher/student-detail";
     }
 

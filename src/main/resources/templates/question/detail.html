@@ -177,6 +177,12 @@
         <img id="reply-preview" class="preview-small" alt="Eklenen fotoğraf" hidden>
         <button type="submit" class="btn btn-primary btn-block" data-busy-text="Gönderiliyor…">Gönder</button>
     </form>
+
+    <!-- Yanlış fotoğraf gönderildiyse: öğretmen ve yönetici her zaman, öğrenci cevap gelmeden silebilir -->
+    <form th:if="${canDelete}" th:action="@{/sorular/{id}/sil(id=${q.id})}" method="post" class="question-delete"
+          data-confirm="Bu soru ve fotoğrafları kalıcı olarak silinecek. Emin misin?">
+        <button type="submit" class="btn btn-danger btn-block">🗑 Soruyu sil</button>
+    </form>
 </main>
 </body>
 </html>

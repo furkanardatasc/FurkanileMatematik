@@ -5,23 +5,34 @@ import com.furkanilematematik.domain.Question;
 import com.furkanilematematik.domain.QuestionReply;
 import com.furkanilematematik.domain.QuestionStatus;
 import com.furkanilematematik.domain.Topic;
+import com.furkanilematematik.domain.User;
+import com.furkanilematematik.repository.NotificationRepository;
+import com.furkanilematematik.repository.PracticeTestRepository;
 import com.furkanilematematik.repository.QuestionReplyRepository;
 import com.furkanilematematik.repository.QuestionRepository;
 import com.furkanilematematik.repository.TopicRepository;
 import com.furkanilematematik.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class QuestionService {
+
+    private static final Logger log = LoggerFactory.getLogger(QuestionService.class);
 
     private static final int MAX_NOTE_LENGTH = 2000;
     private static final int MAX_REPLY_LENGTH = 5000;
@@ -34,10 +45,13 @@ public class QuestionService {
     private final ApplicationEventPublisher events;
     private final ReviewService reviews;
     private final NotificationService notifications;
+    private final NotificationRepository notificationRepository;
+    private final PracticeTestRepository practiceTests;
 
     public QuestionService(QuestionRepository questions, QuestionReplyRepository replies, UserRepository users,
                            TopicRepository topics, FileStorageService storage, ApplicationEventPublisher events,
-                           ReviewService reviews, NotificationService notifications) {
+                           ReviewService reviews, NotificationService notifications,
+                           NotificationRepository notificationRepository, PracticeTestRepository practiceTests) {
         this.questions = questions;
         this.replies = replies;
         this.users = users;
@@ -46,6 +60,81 @@ public class QuestionService {
         this.events = events;
         this.reviews = reviews;
         this.notifications = notifications;
+        this.notificationRepository = notificationRepository;
+        this.practiceTests = practiceTests;
+    }
+
+    /**
+     * Soruyu silebilir mi: yönetici ve sorunun öğretmeni her zaman; öğrenci kendi sorusunu sadece öğretmen
+     * henüz cevap yazmadıysa (yanlış fotoğraf gönderdiyse düzeltebilsin diye).
+     */
+    public boolean canDelete(Question question, Long userId) {
+        if (question.isOwnedByTeacher(userId) || isAdmin(userId)) {
+            return true;
+        }
+        return question.isOwnedByStudent(userId) && !teacherReplied(question);
+    }
+
+    /**
+     * Soruyu ve ona bağlı her şeyi siler: cevaplar, yapay zeka sonuçları, benzer sorular, tekrar listesi,
+     * testlerdeki maddeler ve soruya giden bildirimler. Fotoğraflar diskten işlem başarıyla bitince silinir.
+     * Silen kişi öğrenciyse true döner (geri dönülecek sayfa için).
+     */
+    @Transactional
+    public boolean delete(Long questionId, Long userId) {
+        Question question = questions.findById(questionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        boolean byTeacher = question.isOwnedByTeacher(userId);
+        boolean byStudent = !byTeacher && !isAdmin(userId);
+        if (byStudent) {
+            if (!question.isOwnedByStudent(userId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            if (teacherReplied(question)) {
+                throw new BusinessException("Öğretmenin cevap yazdığı soruyu silemezsin. "
+                        + "Yanlışlık varsa öğretmenine yaz; o silebilir.");
+            }
+        }
+
+        List<String> files = new ArrayList<>();
+        files.add(question.getImagePath());
+        question.getReplies().stream().map(QuestionReply::getImagePath).filter(Objects::nonNull).forEach(files::add);
+        List<Long> affectedTests = practiceTests.findIdsContainingQuestion(questionId);
+
+        notificationRepository.deleteByLinkTo("/sorular/" + questionId);
+        questions.deleteWithDependents(questionId);
+        if (!affectedTests.isEmpty()) {
+            practiceTests.renumberItemsNegative(affectedTests);
+            practiceTests.renumberItemsPositive(affectedTests);
+            practiceTests.recount(affectedTests);
+            practiceTests.deleteEmpty(affectedTests);
+        }
+        deleteFilesAfterCommit(files);
+        log.info("Soru silindi: soru={} silen kullanıcı={} ({})", questionId, userId,
+                byStudent ? "öğrenci" : byTeacher ? "öğretmen" : "yönetici");
+        return byStudent;
+    }
+
+    private boolean teacherReplied(Question question) {
+        return replies.existsByQuestionIdAndAuthorId(question.getId(), question.getTeacher().getId());
+    }
+
+    private boolean isAdmin(Long userId) {
+        return users.findById(userId).map(User::isAdmin).orElse(false);
+    }
+
+    /** Veritabanından silinmeden dosya silinmesin: işlem geri alınırsa fotoğraflar yerinde kalır. */
+    private void deleteFilesAfterCommit(List<String> files) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            files.forEach(storage::deleteQuietly);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                files.forEach(storage::deleteQuietly);
+            }
+        });
     }
 
     /** Öğretmen cevap anahtarını düzeltir: şık sayısı (şıksızsa 0), doğru şık ve kısa cevap. */

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Instant;
+import java.util.List;
 
 /** Görüntülü ders: başlatma (öğretmen), kodla katılma, ders odası ve bitirme. */
 @Controller
@@ -41,11 +42,15 @@ public class VideoController {
         this.tokens = tokens;
     }
 
-    /** Açık dersler ve kodla katılma. */
+    /** Açık dersler, kodla katılma; öğretmen için öğrenci seçip ders başlatma. */
     @GetMapping("/goruntulu")
     public String index(@AuthenticationPrincipal AppUserDetails me, Model model) {
         model.addAttribute("activeLessons", lessons.activeFor(me.getId()));
         model.addAttribute("videoEnabled", jitsi.isEnabled());
+        User user = userService.get(me.getId());
+        model.addAttribute("myStudents", user.isTeacher() && !user.isPending()
+                ? userService.studentsOf(me.getId()).stream().filter(s -> !s.isDisabled()).toList()
+                : List.of());
         return "video/index";
     }
 
@@ -61,6 +66,14 @@ public class VideoController {
         return "redirect:/goruntulu/" + lesson.getCode();
     }
 
+    /** Öğretmen bir ya da birkaç öğrencisini seçip dersi başlatır. */
+    @PostMapping("/ogretmen/goruntulu")
+    public String startGroup(@AuthenticationPrincipal AppUserDetails me,
+                             @RequestParam(name = "studentIds", required = false) List<Long> studentIds) {
+        VideoLesson lesson = lessons.start(me.getId(), studentIds);
+        return "redirect:/goruntulu/" + lesson.getCode();
+    }
+
     @GetMapping("/goruntulu/{code}")
     public String room(@AuthenticationPrincipal AppUserDetails me, @PathVariable("code") String code, Model model) {
         VideoLesson lesson = lessons.join(me.getId(), code);
@@ -69,15 +82,20 @@ public class VideoController {
         model.addAttribute("lesson", lesson);
         model.addAttribute("isTeacher", teacher);
         model.addAttribute("other", teacher ? lesson.getStudent() : lesson.getTeacher());
+        // Üstteki ad: öğretmen öğrencilerin adlarını, öğrenci öğretmenin adını görür
+        model.addAttribute("title", teacher ? lesson.getStudentNames() : lesson.getTeacher().getFullName());
         model.addAttribute("videoEnabled", jitsi.isEnabled());
         model.addAttribute("videoDomain", jitsi.getDomain());
         model.addAttribute("videoScript", jitsi.getScriptUrl());
         model.addAttribute("videoRoom", jitsi.roomName(lesson.getRoom()));
         model.addAttribute("jwt", tokens.create(user.getId(), user.getFullName(), lesson.getRoom(), teacher, Instant.now()));
-        model.addAttribute("backUrl", teacher ? "/ogretmen/ogrenciler/" + lesson.getStudent().getId() : "/goruntulu");
+        model.addAttribute("backUrl", teacher ? teacherBackUrl(lesson) : "/goruntulu");
         if (teacher) {
             model.addAttribute("boardFiles", sharedFiles.sentBy(me.getId()).stream()
                     .filter(f -> LiveBoardController.boardKind(f.getOriginalName()) != null).toList());
+            // Ders sürerken eklenebilecek öğrenciler
+            model.addAttribute("addableStudents", userService.studentsOf(me.getId()).stream()
+                    .filter(s -> !s.isDisabled() && !lesson.hasStudent(s.getId())).toList());
         }
         return "video/room";
     }
@@ -87,7 +105,16 @@ public class VideoController {
                       RedirectAttributes redirect) {
         VideoLesson lesson = lessons.end(me.getId(), code);
         boards.close(lesson.getCode());
-        redirect.addFlashAttribute("basari", "Görüntülü ders bitti. İstersen ders notunu yazabilirsin.");
-        return "redirect:/ogretmen/ogrenciler/" + lesson.getStudent().getId();
+        if (lesson.isGroup()) {
+            redirect.addFlashAttribute("basari", "Görüntülü ders bitti.");
+        } else {
+            redirect.addFlashAttribute("basari", "Görüntülü ders bitti. İstersen ders notunu yazabilirsin.");
+        }
+        return "redirect:" + teacherBackUrl(lesson);
+    }
+
+    /** Tek öğrencili derste öğrencinin sayfası, grup dersinde canlı ders sayfası. */
+    private static String teacherBackUrl(VideoLesson lesson) {
+        return lesson.isGroup() ? "/goruntulu" : "/ogretmen/ogrenciler/" + lesson.getStudent().getId();
     }
 }

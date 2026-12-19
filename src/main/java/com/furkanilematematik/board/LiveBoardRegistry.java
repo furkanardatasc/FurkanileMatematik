@@ -1,5 +1,6 @@
 package com.furkanilematematik.board;
 
+import com.furkanilematematik.domain.User;
 import com.furkanilematematik.domain.VideoLesson;
 import com.furkanilematematik.service.FileStorageService;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -30,10 +31,14 @@ public class LiveBoardRegistry {
         return board;
     }
 
+    /** Dersin tahtası; yoksa açılır. Derse sonradan eklenen öğrenciler tahtaya da eklenir. */
     public LiveBoard getOrCreate(VideoLesson lesson) {
-        return boards.computeIfAbsent(lesson.getCode(), code -> new LiveBoard(code,
-                lesson.getTeacher().getId(), lesson.getStudent().getId(),
-                lesson.getTeacher().getFullName(), lesson.getStudent().getFullName()));
+        LiveBoard board = boards.computeIfAbsent(lesson.getCode(), code -> new LiveBoard(code,
+                lesson.getTeacher().getId(), lesson.getTeacher().getFullName()));
+        for (User student : lesson.getStudents()) {
+            board.addStudent(student.getId(), student.getFullName());
+        }
+        return board;
     }
 
     public void close(String code) {

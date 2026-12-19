@@ -5,11 +5,13 @@
 <header class="video-bar">
     <a th:href="@{${backUrl}}" class="video-back" aria-label="Geri">←</a>
     <div class="grow">
-        <strong th:text="${other.fullName}">Ad</strong>
+        <strong id="live-title" th:text="${title}">Ad</strong>
         <span class="muted small" th:text="'· kod ' + ${lesson.codeLabel}">· kod 482 913</span>
     </div>
     <form th:if="${isTeacher}" th:action="@{/goruntulu/{c}/bitir(c=${lesson.code})}" method="post" class="inline"
-          data-confirm="Ders bitirilsin mi? Tahta ve mesajlar silinir, öğrenci bu kodla tekrar giremez.">
+          th:attr="data-confirm=${lesson.group}
+              ? 'Ders bitirilsin mi? Tahta ve mesajlar silinir, öğrenciler bu kodla tekrar giremez.'
+              : 'Ders bitirilsin mi? Tahta ve mesajlar silinir, öğrenci bu kodla tekrar giremez.'">
         <button type="submit" class="btn btn-danger small">Dersi bitir</button>
     </form>
 </header>
@@ -64,7 +66,8 @@
         <div class="board-teacher card" th:if="${isTeacher}">
             <label class="check switch">
                 <input type="checkbox" id="allow-student">
-                <span>Öğrenci de yazıp çizebilsin</span>
+                <span id="allow-student-label" th:text="${lesson.group} ? 'Öğrenciler de yazıp çizebilsin'
+                    : 'Öğrenci de yazıp çizebilsin'">Öğrenci de yazıp çizebilsin</span>
             </label>
             <div class="doc-actions">
                 <label class="btn">📄 PDF / fotoğraf aç
@@ -75,6 +78,16 @@
                     <option th:each="f : ${boardFiles}" th:value="${f.id}" th:text="${f.originalName}">dosya.pdf</option>
                 </select>
                 <button type="button" class="btn" id="doc-close" hidden>Belgeyi kapat</button>
+            </div>
+            <!-- Grup dersinde öğrenci başına çizme izni (board.js doldurur) -->
+            <div class="draw-list" id="draw-list" hidden></div>
+            <!-- Ders sürerken başka bir öğrenciyi de derse çağır -->
+            <div class="add-student" id="add-student" th:unless="${addableStudents == null or addableStudents.isEmpty()}">
+                <select id="add-student-select" aria-label="Derse eklenecek öğrenci">
+                    <option value="">Derse öğrenci ekle…</option>
+                    <option th:each="s : ${addableStudents}" th:value="${s.id}" th:text="${s.fullName}">Öğrenci</option>
+                </select>
+                <button type="button" class="btn" id="add-student-btn">➕ Ekle</button>
             </div>
         </div>
     </section>
@@ -106,15 +119,18 @@
                 <a class="vc vc-leave" id="vc-leave" th:href="@{${backUrl}}"><span class="vc-i">🚪</span><span class="vc-t">Dersten çık</span></a>
             </div>
             <div class="voice-panel" th:if="${isTeacher}">
-                <div class="hand-alert" id="hand-alert" hidden>
-                    <span>✋ <strong th:text="${other.fullName}">Öğrenci</strong> söz istiyor</span>
-                    <span class="hand-actions">
-                        <button type="button" class="btn btn-primary" id="hand-give">✅ Söz ver</button>
-                        <button type="button" class="btn" id="hand-dismiss">✖ Kapat</button>
-                    </span>
+                <!-- El kaldıran öğrenciler: her biri için "Söz ver" / "Kapat" (board.js doldurur) -->
+                <div class="hand-list" id="hand-list" aria-live="polite"></div>
+                <!-- Tek öğrenci: tek düğme. Grup: öğrenci başına düğme ve herkes için iki düğme -->
+                <button type="button" class="btn" id="student-voice" th:hidden="${lesson.group}">🔇 Öğrenciyi sessize al</button>
+                <ul class="voice-list" id="voice-list" hidden></ul>
+                <div class="voice-actions" id="voice-all" hidden>
+                    <button type="button" class="btn" id="mute-all">🔇 Herkesi sessize al</button>
+                    <button type="button" class="btn" id="unmute-all">🔊 Herkesin sesini aç</button>
                 </div>
-                <button type="button" class="btn" id="student-voice">🔇 Öğrenciyi sessize al</button>
-                <p class="small muted" id="voice-note">Öğrencinin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.</p>
+                <p class="small muted" id="voice-note" th:text="${lesson.group}
+                    ? 'Öğrencilerin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.'
+                    : 'Öğrencinin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.'">Öğrencinin mikrofonu hep açık; istediğinde buradan kapatıp açarsın.</p>
             </div>
             <p class="video-msg small" id="video-msg" role="alert" hidden></p>
             <p class="voice-status small" id="voice-status" th:unless="${isTeacher}" hidden></p>

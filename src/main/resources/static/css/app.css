@@ -882,6 +882,16 @@ body.video-max-open .live-side { z-index: 40; }
 .hand-alert[hidden] { display: none; }
 .hand-actions { display: flex; gap: .4rem; }
 @keyframes hand-pulse { 50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, .35); } }
+/* Grup dersi: el kaldıranlar, öğrenci başına ses ve çizme izni, derse öğrenci ekleme */
+.hand-list { display: flex; flex-direction: column; gap: .4rem; }
+.hand-list:empty { display: none; }
+.voice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+.voice-list li { display: flex; align-items: center; gap: .5rem; }
+.voice-list .btn { padding: .3rem .6rem; }
+.draw-list { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.draw-list .check { font-weight: 400; }
+.add-student { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.add-student select { max-width: 16rem; }
 .voice-status { margin: 0; padding: .45rem .6rem; border-radius: 10px; background: var(--success-soft); }
 .video-wrap.max .voice-panel, .video-wrap.max .voice-status { position: absolute; right: .6rem; bottom: 4.6rem; max-width: 20rem; }
 .video-msg { margin: 0; padding: .5rem .6rem; border-radius: 10px; background: var(--warning-soft); line-height: 1.35; }
@@ -890,3 +900,6 @@ body.video-max-open .live-side { z-index: 40; }
 .subscription-banner { background: #b7791f; color: #fff; }
 .card-soon { opacity: .65; }
 .card-soon fieldset { border: 0; padding: 0; margin: 0; }
+
+/* Soru silme (sayfanın en altında, ayrı dursun) */
+.question-delete { margin-top: 1.5rem; }

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/layout :: head('Mikrofonumu dene')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <h1>🎤 Mikrofonumu dene</h1>
+    <section class="card form" id="mic-test">
+        <p style="margin:0">Düğmeye bas, izin sorarsa <strong>İzin ver</strong> de ve 5 saniye normal sesle konuş.
+            Sonra kendi sesini dinle.</p>
+        <button type="button" class="btn btn-primary btn-block" id="mic-start">🎤 Denemeyi başlat</button>
+        <div id="mic-live" hidden>
+            <div class="mic-meter" aria-hidden="true"><div id="mic-level"></div></div>
+            <p class="small muted" id="mic-count" style="margin:.4rem 0 0">Konuş…</p>
+        </div>
+        <p class="alert" id="mic-result" role="status" style="margin:0" hidden></p>
+        <audio id="mic-audio" controls hidden></audio>
+        <p class="small muted" id="mic-device" style="margin:0" hidden></p>
+        <p class="small muted" style="margin:0">Kaydın cihazından çıkmaz, sayfayı kapatınca silinir.</p>
+    </section>
+    <p><a th:href="@{/goruntulu}">← Canlı ders sayfasına dön</a></p>
+</main>
+<script th:src="@{/js/mic.js}"></script>
+</body>
+</html>

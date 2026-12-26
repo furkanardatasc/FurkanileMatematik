@@ -9,6 +9,8 @@
     <p class="alert alert-warning" th:unless="${videoEnabled}">Görüntülü ders sunucusu henüz kurulmadı.
         Kodla katılma çalışır ama görüntü açılmaz.</p>
 
+    <p><a class="btn" th:href="@{/goruntulu/mikrofon}">🎤 Dersten önce mikrofonunu dene</a></p>
+
     <section class="card" th:unless="${activeLessons.isEmpty()}">
         <h2 class="h3" style="margin-top:0">Şu an açık dersler</h2>
         <ul class="list plain">

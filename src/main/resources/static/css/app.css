@@ -903,3 +903,8 @@ body.video-max-open .live-side { z-index: 40; }
 
 /* Soru silme (sayfanın en altında, ayrı dursun) */
 .question-delete { margin-top: 1.5rem; }
+
+/* Mikrofonumu dene */
+.mic-meter { height: 18px; border-radius: 9px; background: var(--border); overflow: hidden; }
+.mic-meter > div { height: 100%; width: 0; background: var(--success); transition: width .08s linear; }
+#mic-audio { width: 100%; }

@@ -64,6 +64,14 @@ class VideoRoomPanelTest {
     }
 
     @Test
+    void teacherAndStudentCanTestMicrophone() throws Exception {
+        for (User viewer : List.of(teacher, ali)) {
+            assertThat(page("/goruntulu", viewer)).contains("/goruntulu/mikrofon");
+            assertThat(page("/goruntulu/mikrofon", viewer)).contains("id=\"mic-start\"", "/js/mic.js");
+        }
+    }
+
+    @Test
     void groupPanelHasButtonsForEveryone() throws Exception {
         VideoLesson lesson = lessons.start(teacher.getId(), List.of(ali.getId(), ayse.getId()));
         String html = page("/goruntulu/" + lesson.getCode(), teacher);

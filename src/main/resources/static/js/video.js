@@ -114,10 +114,12 @@
         msg.hidden = !text;
     }
 
-    var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    // iPad kendini Mac gibi tanıtır; dokunmatik ekranından anlaşılır
+    var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+        || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     var PERMISSION_HELP = IOS
-        ? ' iPhone\'da: adres çubuğundaki "aA" simgesine dokun → Web Sitesi Ayarları → Mikrofon ve Kamera → İzin Ver. '
-            + 'Olmazsa: Ayarlar → Safari → Mikrofon ve Kamera → İzin Ver. Sonra sayfayı yenile.'
+        ? ' iPhone ve iPad\'de: adres çubuğundaki sayfa simgesine (ya da "aA") dokun → Web Sitesi Ayarları → Mikrofon ve Kamera → İzin Ver. '
+            + 'Olmazsa: Ayarlar → Uygulamalar → Safari → Mikrofon ve Kamera → İzin Ver. Sonra sayfayı yenile.'
         : /Android/.test(navigator.userAgent)
             ? ' Telefonda: Ayarlar → Uygulamalar → Chrome → İzinler → Mikrofon ve Kamera → İzin ver. Sonra sayfayı yenile.'
             : ' Bilgisayarda: adres çubuğundaki 🔒 kilide tıkla → Mikrofon ve Kamera → İzin ver. Sonra sayfayı yenile.';

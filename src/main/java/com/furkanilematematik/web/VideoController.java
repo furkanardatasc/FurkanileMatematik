@@ -54,6 +54,12 @@ public class VideoController {
         return "video/index";
     }
 
+    /** Dersten önce mikrofon denemesi; kayıt tarayıcıda kalır. */
+    @GetMapping("/goruntulu/mikrofon")
+    public String micTest() {
+        return "video/mic";
+    }
+
     @PostMapping("/goruntulu/katil")
     public String joinByCode(@AuthenticationPrincipal AppUserDetails me, @RequestParam(name = "code") String code) {
         VideoLesson lesson = lessons.join(me.getId(), code);
